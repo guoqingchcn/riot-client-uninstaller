@@ -11,10 +11,12 @@ riot-client-uninstaller/
 ├── 第3步_命令行版一键卸载(备用).bat                <-- 仅在需要命令行交互时作为备用
 ├── 第4步_过程监测工具(可选，生成诊断报告).bat       <-- 可选：只读记录运行/卸载全过程生成报告
 ├── README.md
-└── scripts/                                      <-- 核心脚本代码文件夹（无需手动打开）
+└── scripts/                                      <-- 核心脚本与资源文件夹（无需手动打开）
     ├── uninstall_riot_gui.ps1
     ├── uninstall_riot.ps1
-    └── monitor_riot_process.ps1
+    ├── monitor_riot_process.ps1
+    └── assets/
+        └── sponsor_qr.jpg
 ```
 
 ## 小白快速使用指南

@@ -677,8 +677,8 @@ $sideLabels = @()
 for ($i = 0; $i -lt $stepTitles.Count; $i++) {
     $sl = New-Object System.Windows.Forms.Label
     $sl.Text = "○  $($stepTitles[$i])"
-    $sl.Location = New-Object System.Drawing.Point(16, (102 + ($i * 52)))
-    $sl.Size = New-Object System.Drawing.Size(192, 38)
+    $sl.Location = New-Object System.Drawing.Point(16, (94 + ($i * 46)))
+    $sl.Size = New-Object System.Drawing.Size(192, 36)
     $sl.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
     $sl.Font = $fontNormal
     $sl.ForeColor = $colorMuted
@@ -688,12 +688,129 @@ for ($i = 0; $i -lt $stepTitles.Count; $i++) {
 }
 
 $sideTip = New-Object System.Windows.Forms.Label
-$sideTip.Text = "💡 安心提示：`r`n每一步都会先说明再执行；所有清理操作都支持「一键还原」，不会永久误删其他软件。"
+$sideTip.Text = "💡 安心提示：`r`n所有清理均支持「一键还原」，不会永久误删其他软件。"
 $sideTip.Font = $fontSmall
 $sideTip.ForeColor = $colorMuted
-$sideTip.Location = New-Object System.Drawing.Point(18, 445)
-$sideTip.Size = New-Object System.Drawing.Size(186, 95)
+$sideTip.Location = New-Object System.Drawing.Point(18, 382)
+$sideTip.Size = New-Object System.Drawing.Size(186, 66)
 $sidePanel.Controls.Add($sideTip)
+
+# GitHub 开源项目地址卡片（悬停弹出赞赏码，移开自动消失）
+$script:GithubRepoUrl = "https://github.com/guoqingchcn/riot-client-uninstaller"
+$repoCard = New-Object System.Windows.Forms.Panel
+$repoCard.Location = New-Object System.Drawing.Point(16, 456)
+$repoCard.Size = New-Object System.Drawing.Size(188, 86)
+$repoCard.BackColor = [System.Drawing.Color]::White
+$repoCard.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
+$repoCard.Cursor = [System.Windows.Forms.Cursors]::Hand
+$sidePanel.Controls.Add($repoCard)
+
+$lblRepoTitle = New-Object System.Windows.Forms.Label
+$lblRepoTitle.Text = "⭐ GitHub 开源项目"
+$lblRepoTitle.Font = $fontSideAct
+$lblRepoTitle.ForeColor = [System.Drawing.Color]::FromArgb(32, 33, 36)
+$lblRepoTitle.Location = New-Object System.Drawing.Point(8, 7)
+$lblRepoTitle.Size = New-Object System.Drawing.Size(170, 20)
+$repoCard.Controls.Add($lblRepoTitle)
+
+$lnkGithub = New-Object System.Windows.Forms.LinkLabel
+$lnkGithub.Text = "github.com/guoqingchcn/riot-client-uninstaller"
+$lnkGithub.Font = $fontSmall
+$lnkGithub.LinkColor = $colorPrimary
+$lnkGithub.ActiveLinkColor = $colorInfoFg
+$lnkGithub.LinkBehavior = [System.Windows.Forms.LinkBehavior]::HoverUnderline
+$lnkGithub.Location = New-Object System.Drawing.Point(8, 29)
+$lnkGithub.Size = New-Object System.Drawing.Size(170, 34)
+$lnkGithub.Add_LinkClicked({
+    try { Start-Process $script:GithubRepoUrl } catch {}
+})
+$repoCard.Controls.Add($lnkGithub)
+
+$lblSponsorHint = New-Object System.Windows.Forms.Label
+$lblSponsorHint.Text = "悬停此处查看作者赞赏码"
+$lblSponsorHint.Font = New-Object System.Drawing.Font($fontFamily, 7.5, [System.Drawing.FontStyle]::Regular)
+$lblSponsorHint.ForeColor = $colorWarnFg
+$lblSponsorHint.Location = New-Object System.Drawing.Point(8, 65)
+$lblSponsorHint.Size = New-Object System.Drawing.Size(170, 16)
+$repoCard.Controls.Add($lblSponsorHint)
+
+# 赞赏码悬浮弹出层（默认隐藏，鼠标移到开源项目地址上时弹出，移走自动消失）
+$script:SponsorQrImage = $null
+$qrPopup = New-Object System.Windows.Forms.Panel
+$qrPopup.Location = New-Object System.Drawing.Point(226, 250)
+$qrPopup.Size = New-Object System.Drawing.Size(244, 294)
+$qrPopup.BackColor = [System.Drawing.Color]::White
+$qrPopup.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
+$qrPopup.Visible = $false
+
+$lblQrHeader = New-Object System.Windows.Forms.Label
+$lblQrHeader.Text = "感谢支持开源项目 ❤️"
+$lblQrHeader.Font = $fontSubTitle
+$lblQrHeader.ForeColor = [System.Drawing.Color]::FromArgb(32, 33, 36)
+$lblQrHeader.TextAlign = [System.Drawing.ContentAlignment]::MiddleCenter
+$lblQrHeader.Location = New-Object System.Drawing.Point(10, 10)
+$lblQrHeader.Size = New-Object System.Drawing.Size(222, 26)
+$qrPopup.Controls.Add($lblQrHeader)
+
+$pbQr = New-Object System.Windows.Forms.PictureBox
+$pbQr.Location = New-Object System.Drawing.Point(18, 42)
+$pbQr.Size = New-Object System.Drawing.Size(206, 206)
+$pbQr.SizeMode = [System.Windows.Forms.PictureBoxSizeMode]::Zoom
+$pbQr.BackColor = [System.Drawing.Color]::White
+$qrImagePath = Join-Path (Join-Path $PSScriptRoot "assets") "sponsor_qr.jpg"
+if (Test-Path -LiteralPath $qrImagePath) {
+    try {
+        $qrBytes = [System.IO.File]::ReadAllBytes($qrImagePath)
+        $qrStream = New-Object System.IO.MemoryStream(, $qrBytes)
+        $script:SponsorQrImage = [System.Drawing.Image]::FromStream($qrStream)
+        $pbQr.Image = $script:SponsorQrImage
+    } catch {}
+}
+$qrPopup.Controls.Add($pbQr)
+
+$lblQrFooter = New-Object System.Windows.Forms.Label
+$lblQrFooter.Text = "微信扫码赞赏作者 · 移开鼠标自动消失"
+$lblQrFooter.Font = $fontSmall
+$lblQrFooter.ForeColor = $colorMuted
+$lblQrFooter.TextAlign = [System.Drawing.ContentAlignment]::MiddleCenter
+$lblQrFooter.Location = New-Object System.Drawing.Point(8, 256)
+$lblQrFooter.Size = New-Object System.Drawing.Size(226, 24)
+$qrPopup.Controls.Add($lblQrFooter)
+
+$form.Controls.Add($qrPopup)
+
+$script:QrHideTimer = New-Object System.Windows.Forms.Timer
+$script:QrHideTimer.Interval = 90
+$script:QrHideTimer.Add_Tick({
+    $script:QrHideTimer.Stop()
+    try {
+        $cursorPos = [System.Windows.Forms.Cursor]::Position
+        $cardRect = $repoCard.RectangleToScreen($repoCard.ClientRectangle)
+        if (-not $cardRect.Contains($cursorPos)) {
+            $qrPopup.Visible = $false
+        }
+    } catch {
+        $qrPopup.Visible = $false
+    }
+})
+
+$showSponsorQr = {
+    if ($null -ne $script:SponsorQrImage) {
+        $script:QrHideTimer.Stop()
+        $qrPopup.Visible = $true
+        $qrPopup.BringToFront()
+    }
+}
+$scheduleHideSponsorQr = {
+    $script:QrHideTimer.Stop()
+    $script:QrHideTimer.Start()
+}
+
+foreach ($hoverCtrl in @($repoCard, $lblRepoTitle, $lnkGithub, $lblSponsorHint)) {
+    $hoverCtrl.Add_MouseEnter($showSponsorQr)
+    $hoverCtrl.Add_MouseLeave($scheduleHideSponsorQr)
+}
+$form.Add_Deactivate({ $qrPopup.Visible = $false })
 
 # 右侧主内容区容器（包含 6 个页面 Panel）
 $contentHost = New-Object System.Windows.Forms.Panel
@@ -1722,18 +1839,34 @@ $form.Add_FormClosing({
             $script:State.ActiveTimer.Dispose()
         } catch {}
     }
+    if ($script:QrHideTimer) {
+        try {
+            $script:QrHideTimer.Stop()
+            $script:QrHideTimer.Dispose()
+        } catch {}
+    }
+    if ($script:SponsorQrImage) {
+        try { $script:SponsorQrImage.Dispose() } catch {}
+    }
 })
 
 # 初始化到第 1 步
 Show-Step 1
 
 if ($SelfTest) {
-    # 自动化无阻塞界面初始化自检（验证窗体、所有 6 个页面与控件零异常构建）
+    # 自动化无阻塞界面初始化自检（验证窗体、所有 6 个页面与赞赏码悬浮弹窗零异常构建）
+    if ($null -eq $script:SponsorQrImage) {
+        Write-Error "Sponsor QR image failed to load from: $qrImagePath"
+        exit 1
+    }
+    $qrPopup.Visible = $true
+    $qrPopup.BringToFront()
+    $qrPopup.Visible = $false
     for ($stepIdx = 1; $stepIdx -le 6; $stepIdx++) {
         Show-Step $stepIdx
     }
     $form.Dispose()
-    Write-Output "GUI SELF-TEST PASSED (All 6 wizard steps initialized cleanly)"
+    Write-Output "GUI SELF-TEST PASSED (All 6 wizard steps + GitHub link & sponsor QR popup verified)"
     exit 0
 }
 
