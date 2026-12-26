@@ -1,4 +1,5 @@
-# 运行日志与本地隔离备份，不提交到仓库
+# 运行日志、本地隔离备份与个人监测诊断报告，不提交到仓库
 uninstall_riot_log.txt
+riot_monitor_report_*.txt
 backups/
 *.log
