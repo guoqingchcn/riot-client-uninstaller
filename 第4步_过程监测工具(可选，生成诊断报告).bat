@@ -1,8 +1,8 @@
 @echo off
 setlocal
-set "SCRIPT_PATH=%~dp0monitor_riot_process.ps1"
+set "SCRIPT_PATH=%~dp0scripts\monitor_riot_process.ps1"
 if not exist "%SCRIPT_PATH%" (
-    echo Error: monitor_riot_process.ps1 not found in "%~dp0".
+    echo Error: scripts\monitor_riot_process.ps1 not found.
     pause
     exit /b 1
 )

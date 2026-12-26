@@ -58,9 +58,10 @@ public static class Win32GuiHelper {
 # ==============================================================================
 # 全局会话状态与日志
 # ==============================================================================
+$script:BaseDir = if ((Split-Path -Leaf $PSScriptRoot) -ieq "scripts") { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot }
 $script:SessionId = Get-Date -Format "yyyyMMdd_HHmmss"
-$script:LogPath = Join-Path $PSScriptRoot "uninstall_riot_log.txt"
-$script:SessionBackupDir = Join-Path (Join-Path $PSScriptRoot "backups") "session_$($script:SessionId)"
+$script:LogPath = Join-Path $script:BaseDir "uninstall_riot_log.txt"
+$script:SessionBackupDir = Join-Path (Join-Path $script:BaseDir "backups") "session_$($script:SessionId)"
 $script:MovedRecords = New-Object System.Collections.ArrayList
 $script:RegistryBackups = New-Object System.Collections.ArrayList
 $script:QuarantineCounter = 0

@@ -38,10 +38,11 @@ try {
 $modeSuffix = if ($DryRun) { "【模拟检查模式 - 不会修改或删除任何内容】" } else { "（安全防误删版）" }
 $Host.UI.RawUI.WindowTitle = "一键卸载 Riot Client $modeSuffix"
 
-# 会话时间戳、日志与可恢复备份目录
+# 会话时间戳、日志与可恢复备份目录（始终保存在项目根目录，方便查找）
+$script:BaseDir = if ((Split-Path -Leaf $PSScriptRoot) -ieq "scripts") { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot }
 $script:SessionId = Get-Date -Format "yyyyMMdd_HHmmss"
-$script:LogPath = Join-Path -Path $PSScriptRoot -ChildPath "uninstall_riot_log.txt"
-$script:SessionBackupDir = Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "backups") -ChildPath "session_$($script:SessionId)"
+$script:LogPath = Join-Path -Path $script:BaseDir -ChildPath "uninstall_riot_log.txt"
+$script:SessionBackupDir = Join-Path -Path (Join-Path -Path $script:BaseDir -ChildPath "backups") -ChildPath "session_$($script:SessionId)"
 $script:MovedRecords = New-Object System.Collections.ArrayList
 $script:RegistryBackups = New-Object System.Collections.ArrayList
 $script:QuarantineCounter = 0

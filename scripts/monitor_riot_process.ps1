@@ -31,8 +31,9 @@ try {
 
 $Host.UI.RawUI.WindowTitle = "VALORANT / Riot Client 过程监测工具（只读）"
 
+$script:BaseDir = if ((Split-Path -Leaf $PSScriptRoot) -ieq "scripts") { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot }
 $script:SessionId = Get-Date -Format "yyyyMMdd_HHmmss"
-$script:ReportPath = Join-Path $PSScriptRoot "riot_monitor_report_$($script:SessionId).txt"
+$script:ReportPath = Join-Path $script:BaseDir "riot_monitor_report_$($script:SessionId).txt"
 $script:Lines = New-Object System.Collections.ArrayList
 $script:MatchPattern = "Riot|VALORANT|Vanguard|vgtray|vgc|vgk|League"
 
@@ -488,8 +489,8 @@ try {
     Add-ReportLine "  已移除的卸载项: $(if ($removedApps.Count -gt 0) { $removedApps -join ', ' } else { '(无)' })"
     Add-ReportLine "  仍存在的卸载项: $(if ($afterNames.Count -gt 0) { $afterNames -join ', ' } else { '(无)' })"
 
-    # 若同目录存在卸载向导日志 uninstall_riot_log.txt，一并附带最近 150 行
-    $uninstLog = Join-Path $PSScriptRoot "uninstall_riot_log.txt"
+    # 若项目根目录存在卸载向导日志 uninstall_riot_log.txt，一并附带最近 150 行
+    $uninstLog = Join-Path $script:BaseDir "uninstall_riot_log.txt"
     if (Test-Path -LiteralPath $uninstLog) {
         Add-ReportLine ""
         Add-ReportLine "======================================================================"
