@@ -1,0 +1,4 @@
+# 运行日志与本地隔离备份，不提交到仓库
+uninstall_riot_log.txt
+backups/
+*.log
