@@ -3,7 +3,8 @@
     Riot Client & VALORANT 图形化一键卸载向导（面向电脑小白，逐步引导 + 文件夹选择 + 防误删可恢复）。
 #>
 param(
-    [switch]$SelfTest
+    [switch]$SelfTest,
+    [string]$CaptureScreenshots = ""
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,11 +13,11 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName Microsoft.VisualBasic
 
-# 非自检模式下自动请求管理员权限（弹窗提示，绝不静默闪退）
+# 非自检/非截图模式下自动请求管理员权限（弹窗提示，绝不静默闪退）
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator
 )
-if (-not $isAdmin -and -not $SelfTest) {
+if (-not $isAdmin -and -not $SelfTest -and [string]::IsNullOrWhiteSpace($CaptureScreenshots)) {
     try {
         $quotedPath = '"' + ($PSCommandPath -replace '"', '\"') + '"'
         Start-Process -FilePath "powershell.exe" -ArgumentList "-STA -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $quotedPath" -Verb RunAs
@@ -658,11 +659,11 @@ $sideHeader.Size = New-Object System.Drawing.Size(185, 34)
 $sidePanel.Controls.Add($sideHeader)
 
 $sideSub = New-Object System.Windows.Forms.Label
-$sideSub.Text = "无需重启电脑 · 安全防误删"
+$sideSub.Text = "无需重启 · 安全防误删"
 $sideSub.Font = $fontSmall
 $sideSub.ForeColor = $colorMuted
 $sideSub.Location = New-Object System.Drawing.Point(22, 56)
-$sideSub.Size = New-Object System.Drawing.Size(185, 22)
+$sideSub.Size = New-Object System.Drawing.Size(192, 22)
 $sidePanel.Controls.Add($sideSub)
 
 $stepTitles = @(
@@ -688,18 +689,18 @@ for ($i = 0; $i -lt $stepTitles.Count; $i++) {
 }
 
 $sideTip = New-Object System.Windows.Forms.Label
-$sideTip.Text = "💡 安心提示：`r`n所有清理均支持「一键还原」，不会永久误删其他软件。"
+$sideTip.Text = "💡 安心提示：`r`n支持「一键还原」，绝不永久误删其他软件。"
 $sideTip.Font = $fontSmall
 $sideTip.ForeColor = $colorMuted
-$sideTip.Location = New-Object System.Drawing.Point(18, 382)
-$sideTip.Size = New-Object System.Drawing.Size(186, 66)
+$sideTip.Location = New-Object System.Drawing.Point(18, 376)
+$sideTip.Size = New-Object System.Drawing.Size(188, 68)
 $sidePanel.Controls.Add($sideTip)
 
 # GitHub 开源项目地址卡片（悬停弹出赞赏码，移开自动消失）
 $script:GithubRepoUrl = "https://github.com/guoqingchcn/riot-client-uninstaller"
 $repoCard = New-Object System.Windows.Forms.Panel
-$repoCard.Location = New-Object System.Drawing.Point(16, 456)
-$repoCard.Size = New-Object System.Drawing.Size(188, 86)
+$repoCard.Location = New-Object System.Drawing.Point(16, 452)
+$repoCard.Size = New-Object System.Drawing.Size(188, 92)
 $repoCard.BackColor = [System.Drawing.Color]::White
 $repoCard.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
 $repoCard.Cursor = [System.Windows.Forms.Cursors]::Hand
@@ -710,17 +711,17 @@ $lblRepoTitle.Text = "⭐ GitHub 开源项目"
 $lblRepoTitle.Font = $fontSideAct
 $lblRepoTitle.ForeColor = [System.Drawing.Color]::FromArgb(32, 33, 36)
 $lblRepoTitle.Location = New-Object System.Drawing.Point(8, 7)
-$lblRepoTitle.Size = New-Object System.Drawing.Size(170, 20)
+$lblRepoTitle.Size = New-Object System.Drawing.Size(172, 20)
 $repoCard.Controls.Add($lblRepoTitle)
 
 $lnkGithub = New-Object System.Windows.Forms.LinkLabel
-$lnkGithub.Text = "github.com/guoqingchcn/riot-client-uninstaller"
-$lnkGithub.Font = $fontSmall
+$lnkGithub.Text = "github.com/guoqingchcn`r`n/riot-client-uninstaller"
+$lnkGithub.Font = New-Object System.Drawing.Font($fontFamily, 7.2, [System.Drawing.FontStyle]::Regular)
 $lnkGithub.LinkColor = $colorPrimary
 $lnkGithub.ActiveLinkColor = $colorInfoFg
 $lnkGithub.LinkBehavior = [System.Windows.Forms.LinkBehavior]::HoverUnderline
 $lnkGithub.Location = New-Object System.Drawing.Point(8, 29)
-$lnkGithub.Size = New-Object System.Drawing.Size(170, 34)
+$lnkGithub.Size = New-Object System.Drawing.Size(172, 36)
 $lnkGithub.Add_LinkClicked({
     try { Start-Process $script:GithubRepoUrl } catch {}
 })
@@ -730,8 +731,8 @@ $lblSponsorHint = New-Object System.Windows.Forms.Label
 $lblSponsorHint.Text = "悬停此处查看作者赞赏码"
 $lblSponsorHint.Font = New-Object System.Drawing.Font($fontFamily, 7.5, [System.Drawing.FontStyle]::Regular)
 $lblSponsorHint.ForeColor = $colorWarnFg
-$lblSponsorHint.Location = New-Object System.Drawing.Point(8, 65)
-$lblSponsorHint.Size = New-Object System.Drawing.Size(170, 16)
+$lblSponsorHint.Location = New-Object System.Drawing.Point(8, 69)
+$lblSponsorHint.Size = New-Object System.Drawing.Size(172, 16)
 $repoCard.Controls.Add($lblSponsorHint)
 
 # 赞赏码悬浮弹出层（默认隐藏，鼠标移到开源项目地址上时弹出，移走自动消失）
@@ -769,7 +770,7 @@ if (Test-Path -LiteralPath $qrImagePath) {
 $qrPopup.Controls.Add($pbQr)
 
 $lblQrFooter = New-Object System.Windows.Forms.Label
-$lblQrFooter.Text = "微信扫码赞赏作者 · 移开鼠标自动消失"
+$lblQrFooter.Text = "微信扫码赞赏 · 移开鼠标隐藏"
 $lblQrFooter.Font = $fontSmall
 $lblQrFooter.ForeColor = $colorMuted
 $lblQrFooter.TextAlign = [System.Drawing.ContentAlignment]::MiddleCenter
@@ -833,8 +834,8 @@ $footerLine.BackColor = $colorBorder
 $footerPanel.Controls.Add($footerLine)
 
 $btnBack = New-StyledButton -Text "← 上一步" -X 240 -Y 15 -W 115 -H 36 -Style Secondary
-$btnSkip = New-StyledButton -Text "跳过此步" -X 535 -Y 15 -W 115 -H 36 -Style Secondary
-$btnNext = New-StyledButton -Text "下一步 →" -X 665 -Y 15 -W 210 -H 36 -Style Primary
+$btnSkip = New-StyledButton -Text "跳过此步" -X 492 -Y 15 -W 136 -H 36 -Style Secondary
+$btnNext = New-StyledButton -Text "下一步 →" -X 640 -Y 15 -W 238 -H 36 -Style Primary
 $footerPanel.Controls.AddRange(@($btnBack, $btnSkip, $btnNext))
 
 $lblFooterNote = New-Object System.Windows.Forms.Label
@@ -866,7 +867,7 @@ $p1Title.Location = New-Object System.Drawing.Point(28, 22)
 $p1Title.Size = New-Object System.Drawing.Size(624, 34)
 $p1.Controls.Add($p1Title)
 
-$p1Intro = New-CalloutBox -Text "欢迎！跟着下面 5 个简单步骤，就能在不重启电脑的情况下卸载 VALORANT（无畏契约）和 Riot Client（拳头客户端）。`r`n如果不确定游戏装在哪里，工具已经先帮你自动找了一遍；你也可以点右侧按钮手动选择文件夹。" -X 28 -Y 66 -W 624 -H 68 -BgColor $colorInfoBg -FgColor $colorInfoFg
+$p1Intro = New-CalloutBox -Text "欢迎！跟着下面步骤，无需重启电脑即可卸载 VALORANT 和 Riot Client。`r`n工具已自动检测游戏位置，你也可以点下方按钮手动选择文件夹。" -X 28 -Y 64 -W 624 -H 72 -BgColor $colorInfoBg -FgColor $colorInfoFg
 $p1.Controls.Add($p1Intro.Panel)
 
 # 自动检测状态卡
@@ -1037,7 +1038,7 @@ $p2Title.Location = New-Object System.Drawing.Point(28, 22)
 $p2Title.Size = New-Object System.Drawing.Size(624, 34)
 $p2.Controls.Add($p2Title)
 
-$p2Info = New-CalloutBox -Text "为什么平时卸载会提示「程序正在运行中」？因为 Riot Client 和右下角的 Vanguard 托盘图标还在后台运行。`r`n你不需要自己去找任务管理器——只需点下面的蓝色按钮，工具会自动帮你把它们全部关掉！" -X 28 -Y 66 -W 624 -H 70 -BgColor $colorInfoBg -FgColor $colorInfoFg
+$p2Info = New-CalloutBox -Text "平时卸载提示「程序正在运行中」，是因为客户端和 Vanguard 托盘仍在后台运行。`r`n无需手动打开任务管理器——点下面蓝色按钮即可自动帮你全部关掉！" -X 28 -Y 64 -W 624 -H 74 -BgColor $colorInfoBg -FgColor $colorInfoFg
 $p2.Controls.Add($p2Info.Panel)
 
 $lblP2List = New-Object System.Windows.Forms.Label
@@ -1250,7 +1251,7 @@ $p3Title.Location = New-Object System.Drawing.Point(28, 22)
 $p3Title.Size = New-Object System.Drawing.Size(624, 34)
 $p3.Controls.Add($p3Title)
 
-$p3Info = New-CalloutBox -Text "接下来不需要自己去「设置 → 应用」里翻找，点击下面按钮就会直接唤起 VALORANT 的官方卸载程序。`r`n小贴士：如果弹出卸载确认窗口，点「卸载/是」后稍等几秒，进度条会自动告诉你什么时候完成。" -X 28 -Y 66 -W 624 -H 74 -BgColor $colorInfoBg -FgColor $colorInfoFg
+$p3Info = New-CalloutBox -Text "无需去「设置 → 应用」里翻找，点击下面按钮就会直接唤起 VALORANT 官方卸载程序。`r`n如弹出确认窗口，点「是 / 卸载」后稍等几秒，界面会自动提示完成。" -X 28 -Y 64 -W 624 -H 74 -BgColor $colorInfoBg -FgColor $colorInfoFg
 $p3.Controls.Add($p3Info.Panel)
 
 $btnUninstVal = New-StyledButton -Text "开始卸载 VALORANT" -X 28 -Y 164 -W 260 -H 46 -Style Primary
@@ -1318,7 +1319,7 @@ $p4Title.Location = New-Object System.Drawing.Point(28, 22)
 $p4Title.Size = New-Object System.Drawing.Size(624, 34)
 $p4.Controls.Add($p4Title)
 
-$p4Info = New-CalloutBox -Text "点下面按钮后，工具会先帮你【再关闭一次残留后台】（防止刚卸完游戏又偷偷启动），然后自动卸载 Riot Client。`r`n如果弹出确认窗口，同样点「是 / 卸载」等待完成即可。" -X 28 -Y 66 -W 624 -H 74 -BgColor $colorInfoBg -FgColor $colorInfoFg
+$p4Info = New-CalloutBox -Text "点击按钮后会先帮你【再关闭一次残留后台】，再自动启动 Riot Client 官方卸载。`r`n如果弹出确认窗口，同样点「是 / 卸载」耐心等待完成即可。" -X 28 -Y 64 -W 624 -H 74 -BgColor $colorInfoBg -FgColor $colorInfoFg
 $p4.Controls.Add($p4Info.Panel)
 
 $btnUninstRiot = New-StyledButton -Text "清理后台并卸载 Riot Client" -X 28 -Y 160 -W 290 -H 46 -Style Primary
@@ -1462,7 +1463,7 @@ $p5Title.Location = New-Object System.Drawing.Point(28, 22)
 $p5Title.Size = New-Object System.Drawing.Size(624, 34)
 $p5.Controls.Add($p5Title)
 
-$p5Warn = New-CalloutBox -Text "🛡️ 安心保障：这一步不是必须的！如果不放心可以直接点右下角「跳过，直接完成」。`r`n即使勾选清理，我们也绝不会永久删除文件——默认会移入安全隔离区并生成「一键还原」按钮，发现任何问题都能瞬间恢复！" -X 28 -Y 64 -W 624 -H 72 -BgColor $colorWarnBg -FgColor $colorWarnFg
+$p5Warn = New-CalloutBox -Text "🛡️ 安心保障：这一步可跳过！即使清理也绝不永久删除——默认移入安全隔离区并生成「一键还原」，发现问题可随时原路恢复！" -X 28 -Y 64 -W 624 -H 74 -BgColor $colorWarnBg -FgColor $colorWarnFg
 $p5.Controls.Add($p5Warn.Panel)
 
 $p5ListHost = New-Object System.Windows.Forms.FlowLayoutPanel
@@ -1535,8 +1536,8 @@ function Refresh-Page5Folders {
         $emptyLbl.Text = "✅ 非常干净！电脑上已经没有任何 VALORANT 或 Riot Client 残留文件夹，请直接点击右下角「下一步」完成！"
         $emptyLbl.Font = $fontSubTitle
         $emptyLbl.ForeColor = $colorSuccess
-        $emptyLbl.Size = New-Object System.Drawing.Size(580, 70)
-        $emptyLbl.Padding = New-Object System.Windows.Forms.Padding(12, 20, 12, 12)
+        $emptyLbl.Size = New-Object System.Drawing.Size(590, 96)
+        $emptyLbl.Padding = New-Object System.Windows.Forms.Padding(12, 18, 12, 12)
         $p5ListHost.Controls.Add($emptyLbl)
         $btnCleanChecked.Enabled = $false
         $lblP5Status.Text = "无需清理残留文件夹。"
@@ -1852,6 +1853,54 @@ $form.Add_FormClosing({
 
 # 初始化到第 1 步
 Show-Step 1
+
+if (-not [string]::IsNullOrWhiteSpace($CaptureScreenshots)) {
+    if (-not (Test-Path -LiteralPath $CaptureScreenshots)) {
+        New-Item -ItemType Directory -Path $CaptureScreenshots -Force | Out-Null
+    }
+    $form.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
+    $form.Location = New-Object System.Drawing.Point(-32000, -32000)
+    $form.ShowInTaskbar = $false
+    $form.Show()
+    [System.Windows.Forms.Application]::DoEvents()
+
+    for ($stepIdx = 1; $stepIdx -le 6; $stepIdx++) {
+        Show-Step $stepIdx
+        $qrPopup.Visible = $false
+        $form.Refresh()
+        [System.Windows.Forms.Application]::DoEvents()
+        $bmp = New-Object System.Drawing.Bitmap($form.Width, $form.Height)
+        $form.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $form.Width, $form.Height)))
+        $outPng = Join-Path $CaptureScreenshots "step$stepIdx.png"
+        $bmp.Save($outPng, [System.Drawing.Imaging.ImageFormat]::Png)
+        $bmp.Dispose()
+    }
+
+    # 额外截取一张第 1 步悬停 GitHub 链接弹出赞赏码的实际效果图（将悬浮面板合成到顶层）
+    Show-Step 1
+    $qrPopup.Visible = $true
+    $qrPopup.BringToFront()
+    $form.Refresh()
+    [System.Windows.Forms.Application]::DoEvents()
+    $bmpQr = New-Object System.Drawing.Bitmap($form.Width, $form.Height)
+    $form.DrawToBitmap($bmpQr, (New-Object System.Drawing.Rectangle(0, 0, $form.Width, $form.Height)))
+    $popupBmp = New-Object System.Drawing.Bitmap($qrPopup.Width, $qrPopup.Height)
+    $qrPopup.DrawToBitmap($popupBmp, (New-Object System.Drawing.Rectangle(0, 0, $qrPopup.Width, $qrPopup.Height)))
+    $clientScreen = $form.PointToScreen([System.Drawing.Point]::Empty)
+    $offsetX = ($clientScreen.X - $form.Left) + $qrPopup.Left
+    $offsetY = ($clientScreen.Y - $form.Top) + $qrPopup.Top
+    $gfx = [System.Drawing.Graphics]::FromImage($bmpQr)
+    $gfx.DrawImage($popupBmp, $offsetX, $offsetY)
+    $gfx.Dispose()
+    $popupBmp.Dispose()
+    $bmpQr.Save((Join-Path $CaptureScreenshots "sponsor_hover.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmpQr.Dispose()
+
+    $form.Close()
+    $form.Dispose()
+    Write-Output "SCREENSHOTS CAPTURED to $CaptureScreenshots"
+    exit 0
+}
 
 if ($SelfTest) {
     # 自动化无阻塞界面初始化自检（验证窗体、所有 6 个页面与赞赏码悬浮弹窗零异常构建）
