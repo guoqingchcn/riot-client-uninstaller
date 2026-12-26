@@ -73,3 +73,11 @@ riot-client-uninstaller/
 ## 运行环境
 
 - Windows 10 / Windows 11（内置 Windows PowerShell 5.1 与 .NET / WPF，无需安装任何第三方依赖）
+
+## 支持与赞赏
+
+如果这个工具帮到了你，欢迎微信扫码赞赏支持 ☕
+
+<p align="center">
+  <img src="scripts/assets/sponsor_qr.jpg" alt="微信赞赏码" width="220" />
+</p>
