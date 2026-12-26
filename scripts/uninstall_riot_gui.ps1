@@ -929,6 +929,19 @@ function Backup-AndRemoveOrphanedEntry {
 $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
 
+# 全局 WPF 界面未捕获异常兜底保护：任何按钮/定时器出错都记录日志并友好提示，绝不静默闪退关闭窗口
+$window.Dispatcher.Add_UnhandledException({
+    param($sender, $e)
+    Write-AppLog "UNHANDLED UI EXCEPTION: $($e.Exception.ToString())"
+    $e.Handled = $true
+    [System.Windows.MessageBox]::Show(
+        "操作过程中遇到一个小错误（窗口不会关闭，您可以继续操作）：`r`n`r`n$($e.Exception.Message)`r`n`r`n详细错误已记录至 uninstall_riot_log.txt。",
+        "操作提示",
+        [System.Windows.MessageBoxButton]::OK,
+        [System.Windows.MessageBoxImage]::Warning
+    ) | Out-Null
+})
+
 # 绑定命名控件
 $controls = @{}
 foreach ($name in @(
@@ -1172,8 +1185,42 @@ $controls["BtnKillProcs"].Add_Click({
 })
 
 # ==============================================================================
-# 通用非阻塞官方卸载引导引擎（WPF DispatcherTimer）
+# 通用非阻塞官方卸载引导引擎（全部状态保存在 $script:UninstallCtx，彻底避免局部作用域失效导致闪退）
 # ==============================================================================
+$script:UninstallCtx = $null
+
+function Stop-GuidedUninstallWait {
+    param(
+        [bool]$Success,
+        [string]$SummaryText
+    )
+    $ctx = $script:UninstallCtx
+    if (-not $ctx) { return }
+    $script:UninstallCtx = $null
+
+    try {
+        if ($ctx.Timer) { $ctx.Timer.Stop() }
+    } catch {}
+    $script:State.ActiveTimer = $null
+
+    try {
+        if ($ctx.ProgressBar)      { $ctx.ProgressBar.Visibility = [System.Windows.Visibility]::Collapsed }
+        if ($ctx.CancelWaitButton) { $ctx.CancelWaitButton.Visibility = [System.Windows.Visibility]::Collapsed }
+        if ($ctx.ActionButton)     { $ctx.ActionButton.IsEnabled = $true }
+        $controls["BtnBack"].IsEnabled = $true
+        $controls["BtnNext"].IsEnabled = $true
+        $controls["BtnSkip"].IsEnabled = $true
+    } catch {}
+
+    if ($ctx.OnFinished) {
+        try {
+            & $ctx.OnFinished $Success $SummaryText
+        } catch {
+            Write-AppLog "OnFinished callback error: $($_.Exception.Message)"
+        }
+    }
+}
+
 function Start-GuidedUninstall {
     param(
         $AppEntry,
@@ -1184,6 +1231,11 @@ function Start-GuidedUninstall {
         $CancelWaitButton,
         [scriptblock]$OnFinished
     )
+
+    # 若之前有未结束的等待，先安全停止
+    if ($script:UninstallCtx) {
+        Stop-GuidedUninstallWait -Success $false -SummaryText "已切换新操作"
+    }
 
     $parsed = Split-UninstallCommand -CommandLine $AppEntry.UninstallString
     if (-not $parsed -or -not (Test-Path -LiteralPath $parsed.FilePath)) {
@@ -1197,7 +1249,7 @@ function Start-GuidedUninstall {
             if (Backup-AndRemoveOrphanedEntry -AppEntry $AppEntry) {
                 $StatusControl.Text = "✓ 已备份并清理掉这条失效的 $FriendlyLabel 记录，请点击「下一步」继续！"
                 $StatusControl.Foreground = $brSuccess
-                & $OnFinished $true "已清理失效记录"
+                if ($OnFinished) { & $OnFinished $true "已清理失效记录" }
             } else {
                 $StatusControl.Text = "未能清理该记录，您也可以直接点「跳过此步」继续。"
                 $StatusControl.Foreground = $brDanger
@@ -1227,86 +1279,85 @@ function Start-GuidedUninstall {
     $CancelWaitButton.Visibility = [System.Windows.Visibility]::Visible
     $ProgressBar.Visibility = [System.Windows.Visibility]::Visible
 
-    $ctx = @{
-        StartTime      = Get-Date
-        Proc           = $proc
-        EntryPath      = $AppEntry.PSPath
-        IdleTicks      = 0
-        BroughtHandles = New-Object 'System.Collections.Generic.HashSet[Int64]'
-        Label          = $FriendlyLabel
-    }
-
     $timer = New-Object System.Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(1500)
     $script:State.ActiveTimer = $timer
 
-    $stopWaiting = {
-        param([bool]$Success, [string]$SummaryText)
-        $timer.Stop()
-        $script:State.ActiveTimer = $null
-        $ProgressBar.Visibility = [System.Windows.Visibility]::Collapsed
-        $CancelWaitButton.Visibility = [System.Windows.Visibility]::Collapsed
-        $ActionButton.IsEnabled = $true
-        $controls["BtnBack"].IsEnabled = $true
-        $controls["BtnNext"].IsEnabled = $true
-        $controls["BtnSkip"].IsEnabled = $true
-        & $OnFinished $Success $SummaryText
+    $script:UninstallCtx = @{
+        Timer            = $timer
+        StartTime        = Get-Date
+        Proc             = $proc
+        EntryPath        = $AppEntry.PSPath
+        IdleTicks        = 0
+        BroughtHandles   = New-Object 'System.Collections.Generic.HashSet[Int64]'
+        Label            = $FriendlyLabel
+        StatusControl    = $StatusControl
+        ProgressBar      = $ProgressBar
+        ActionButton     = $ActionButton
+        CancelWaitButton = $CancelWaitButton
+        OnFinished       = $OnFinished
     }
-    $CancelWaitButton.Tag = $stopWaiting
 
     $timer.Add_Tick({
-        $elapsed = [int]((Get-Date) - $ctx.StartTime).TotalSeconds
+        try {
+            $ctx = $script:UninstallCtx
+            if (-not $ctx) { return }
 
-        if (-not (Test-Path -LiteralPath $ctx.EntryPath)) {
-            $StatusControl.Text = "✓ 太棒了！$($ctx.Label) 已经卸载完成！请点击右下角「下一步」继续。"
-            $StatusControl.Foreground = $brSuccess
-            & $stopWaiting $true "卸载成功"
-            return
-        }
+            $elapsed = [int]((Get-Date) - $ctx.StartTime).TotalSeconds
 
-        $uiProcs = @()
-        if ($ctx.Proc -and -not $ctx.Proc.HasExited) { $uiProcs += $ctx.Proc }
-        $uiProcs += @(Get-Process -Name "RiotClientUx", "RiotClientServices", "installer" -ErrorAction SilentlyContinue)
-        foreach ($up in $uiProcs) {
-            try {
-                $up.Refresh()
-                $hVal = $up.MainWindowHandle.ToInt64()
-                if ($hVal -ne 0 -and $ctx.BroughtHandles.Add($hVal)) {
-                    Bring-ProcessWindowToFront -Process $up
-                }
-            } catch {}
-        }
-
-        $mainExited = (-not $ctx.Proc) -or $ctx.Proc.HasExited
-        $helpers = @(Get-Process -Name "RiotClientServices", "RiotClientUx", "RiotClientUxRender" -ErrorAction SilentlyContinue)
-        if ($ctx.Label -eq "Riot Vanguard") {
-            $helpers += @(Get-Process -Name "installer" -ErrorAction SilentlyContinue)
-        }
-
-        if ($mainExited -and $helpers.Count -eq 0) {
-            $ctx.IdleTicks++
-            if ($ctx.IdleTicks -ge 3) {
-                $StatusControl.Text = "⚠ 官方卸载窗口已关闭，但系统里仍能看到 $($ctx.Label)（可能刚才点了取消，或仍有其他拳头游戏未卸载）。您可以重试或点击「跳过此步」。"
-                $StatusControl.Foreground = $brWarn
-                & $stopWaiting $false "未完成（已退出）"
+            if (-not (Test-Path -LiteralPath $ctx.EntryPath)) {
+                $ctx.StatusControl.Text = "✓ 太棒了！$($ctx.Label) 已经卸载完成！请点击右下角「下一步」继续。"
+                $ctx.StatusControl.Foreground = $brSuccess
+                Stop-GuidedUninstallWait -Success $true -SummaryText "卸载成功"
                 return
             }
-        } else {
-            $ctx.IdleTicks = 0
-        }
 
-        if ($elapsed -ge 240) {
-            $StatusControl.Text = "⚠ 等待已超过 4 分钟。如果您在任务栏看到了卸载窗口，请在里面完成确认后再点「下一步」。"
-            $StatusControl.Foreground = $brWarn
-            & $stopWaiting $false "等待超时"
-            return
-        }
+            $uiProcs = @()
+            if ($ctx.Proc -and -not $ctx.Proc.HasExited) { $uiProcs += $ctx.Proc }
+            $uiProcs += @(Get-Process -Name "RiotClientUx", "RiotClientServices", "installer" -ErrorAction SilentlyContinue)
+            foreach ($up in $uiProcs) {
+                try {
+                    $up.Refresh()
+                    $hVal = $up.MainWindowHandle.ToInt64()
+                    if ($hVal -ne 0 -and $ctx.BroughtHandles.Add($hVal)) {
+                        Bring-ProcessWindowToFront -Process $up
+                    }
+                } catch {}
+            }
 
-        $StatusControl.Text = "正在等待 $($ctx.Label) 官方卸载完成（已等待 ${elapsed} 秒）...`r`n温馨提示：如桌面上弹出确认框请点击「是 / 卸载」；如果没看见弹窗，请瞄一眼电脑最下面的任务栏。"
-        $StatusControl.Foreground = $brBrand
+            $mainExited = (-not $ctx.Proc) -or $ctx.Proc.HasExited
+            $helpers = @(Get-Process -Name "RiotClientServices", "RiotClientUx", "RiotClientUxRender" -ErrorAction SilentlyContinue)
+            if ($ctx.Label -eq "Riot Vanguard") {
+                $helpers += @(Get-Process -Name "installer" -ErrorAction SilentlyContinue)
+            }
+
+            if ($mainExited -and $helpers.Count -eq 0) {
+                $ctx.IdleTicks++
+                if ($ctx.IdleTicks -ge 3) {
+                    $ctx.StatusControl.Text = "⚠ 官方卸载窗口已关闭，但系统里仍能看到 $($ctx.Label)（可能刚才点了取消，或仍有其他拳头游戏未卸载）。您可以重试或点击「跳过此步」。"
+                    $ctx.StatusControl.Foreground = $brWarn
+                    Stop-GuidedUninstallWait -Success $false -SummaryText "未完成（已退出）"
+                    return
+                }
+            } else {
+                $ctx.IdleTicks = 0
+            }
+
+            if ($elapsed -ge 240) {
+                $ctx.StatusControl.Text = "⚠ 等待已超过 4 分钟。如果您在任务栏看到了卸载窗口，请在里面完成确认后再点「下一步」。"
+                $ctx.StatusControl.Foreground = $brWarn
+                Stop-GuidedUninstallWait -Success $false -SummaryText "等待超时"
+                return
+            }
+
+            $ctx.StatusControl.Text = "正在等待 $($ctx.Label) 官方卸载完成（已等待 ${elapsed} 秒）...`r`n温馨提示：如桌面上弹出确认框请点击「是 / 卸载」；如果没看见弹窗，请瞄一眼电脑最下面的任务栏。"
+            $ctx.StatusControl.Foreground = $brBrand
+        } catch {
+            Write-AppLog "Uninstall timer tick error: $($_.Exception.Message)"
+        }
     })
 
-    $StatusControl.Text = "正在启动 $($ctx.Label) 官方卸载程序，请稍候..."
+    $StatusControl.Text = "正在启动 $($FriendlyLabel) 官方卸载程序，请稍候..."
     $StatusControl.Foreground = $brBrand
     $timer.Start()
 }
@@ -1331,11 +1382,9 @@ function Refresh-Page3Valorant {
 }
 
 $controls["BtnCancelValWait"].Add_Click({
-    if ($controls["BtnCancelValWait"].Tag) {
-        & $controls["BtnCancelValWait"].Tag $false "用户手动停止等待"
-        $controls["TxtP3Status"].Text = "已停止等待。您可以重新点击卸载，或者点击右下角「下一步」。"
-        $controls["TxtP3Status"].Foreground = $brWarn
-    }
+    Stop-GuidedUninstallWait -Success $false -SummaryText "用户手动停止等待"
+    $controls["TxtP3Status"].Text = "已停止等待。您可以重新点击卸载，或者点击右下角「下一步」。"
+    $controls["TxtP3Status"].Foreground = $brWarn
 })
 
 $controls["BtnUninstVal"].Add_Click({
@@ -1376,11 +1425,9 @@ function Refresh-Page4Riot {
 }
 
 $controls["BtnCancelRiotWait"].Add_Click({
-    if ($controls["BtnCancelRiotWait"].Tag) {
-        & $controls["BtnCancelRiotWait"].Tag $false "用户手动停止等待"
-        $controls["TxtP4Status"].Text = "已停止等待。您可以重新点击卸载，或者点击右下角「下一步」。"
-        $controls["TxtP4Status"].Foreground = $brWarn
-    }
+    Stop-GuidedUninstallWait -Success $false -SummaryText "用户手动停止等待"
+    $controls["TxtP4Status"].Text = "已停止等待。您可以重新点击卸载，或者点击右下角「下一步」。"
+    $controls["TxtP4Status"].Foreground = $brWarn
 })
 
 $controls["BtnUninstRiot"].Add_Click({
@@ -1421,11 +1468,9 @@ function Refresh-Page5Vanguard {
 }
 
 $controls["BtnCancelVgWait"].Add_Click({
-    if ($controls["BtnCancelVgWait"].Tag) {
-        & $controls["BtnCancelVgWait"].Tag $false "用户手动停止等待"
-        $controls["TxtP5VgStatus"].Text = "已停止等待。您可以重新点击卸载，或者点击右下角「下一步」。"
-        $controls["TxtP5VgStatus"].Foreground = $brWarn
-    }
+    Stop-GuidedUninstallWait -Success $false -SummaryText "用户手动停止等待"
+    $controls["TxtP5VgStatus"].Text = "已停止等待。您可以重新点击卸载，或者点击右下角「下一步」。"
+    $controls["TxtP5VgStatus"].Foreground = $brWarn
 })
 
 $controls["BtnUninstVg"].Add_Click({
@@ -1775,7 +1820,7 @@ if (-not [string]::IsNullOrWhiteSpace($CaptureScreenshots)) {
     exit 0
 }
 
-# 自动化无阻塞自检模式
+# 自动化无阻塞自检模式（含真实 DispatcherTimer 卸载轮询回归测试）
 if ($SelfTest) {
     if (-not $script:HasSponsorQr) {
         Write-Error "Sponsor QR image failed to load from: $qrPath"
@@ -1786,7 +1831,37 @@ if ($SelfTest) {
     for ($stepIdx = 1; $stepIdx -le 7; $stepIdx++) {
         Show-Step $stepIdx
     }
-    Write-Output "WPF GUI SELF-TEST PASSED (All 7 wizard steps incl. Riot Vanguard + GitHub pill & sponsor popover verified)"
+
+    # 回归测试：真实运行一次 Start-GuidedUninstall + DispatcherTimer 轮询，验证窗口绝不崩溃或关闭
+    $script:TimerTestDone = $false
+    $script:TimerTestSummary = ""
+    $fakeEntry = [PSCustomObject]@{
+        DisplayName     = "MockApp"
+        UninstallString = '"C:\Windows\System32\cmd.exe" /c exit 0'
+        PSPath          = "HKCU:\Software\NonExistent_MockUninstall_Key_For_SelfTest"
+    }
+    $window.WindowStartupLocation = [System.Windows.WindowStartupLocation]::Manual
+    $window.Left = -32000; $window.Top = -32000; $window.ShowInTaskbar = $false
+    $window.Show()
+
+    Start-GuidedUninstall -AppEntry $fakeEntry -FriendlyLabel "MockApp" `
+        -StatusControl $controls["TxtP3Status"] -ProgressBar $controls["PbVal"] `
+        -ActionButton $controls["BtnUninstVal"] -CancelWaitButton $controls["BtnCancelValWait"] `
+        -OnFinished { param($ok, $sum); $script:TimerTestDone = $ok; $script:TimerTestSummary = $sum }
+
+    $frame = New-Object System.Windows.Threading.DispatcherFrame
+    $guardTimer = New-Object System.Windows.Threading.DispatcherTimer
+    $guardTimer.Interval = [TimeSpan]::FromMilliseconds(2200)
+    $guardTimer.Add_Tick({ $guardTimer.Stop(); $frame.Continue = $false })
+    $guardTimer.Start()
+    [System.Windows.Threading.Dispatcher]::PushFrame($frame)
+    $window.Close()
+
+    if (-not $script:TimerTestDone) {
+        Write-Error "DispatcherTimer uninstall regression test FAILED (TimerTestDone=$($script:TimerTestDone), Summary=$($script:TimerTestSummary))"
+        exit 1
+    }
+    Write-Output "WPF GUI SELF-TEST PASSED (All 7 wizard steps + live DispatcherTimer uninstall callback verified: $($script:TimerTestSummary))"
     exit 0
 }
 
