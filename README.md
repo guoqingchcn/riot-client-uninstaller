@@ -52,10 +52,6 @@ riot-client-uninstaller/
 
      ![第6步：完成与恢复保障](docs/screenshots/step6.png)
 
-   - **开源支持**：将鼠标悬停在左下角 **GitHub 开源项目地址** 上时，会弹出作者赞赏码，鼠标移开自动隐藏。
-
-     ![悬停开源地址弹出赞赏码](docs/screenshots/sponsor_hover.png)
-
 3. **备用方案：`第3步_命令行版一键卸载(备用).bat`**  
    如果偏好命令行界面或极少数系统环境下无法打开图形窗口，可改用此入口完成同样流程。
 

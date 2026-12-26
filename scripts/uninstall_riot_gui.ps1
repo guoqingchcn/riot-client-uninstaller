@@ -1876,26 +1876,6 @@ if (-not [string]::IsNullOrWhiteSpace($CaptureScreenshots)) {
         $bmp.Dispose()
     }
 
-    # 额外截取一张第 1 步悬停 GitHub 链接弹出赞赏码的实际效果图（将悬浮面板合成到顶层）
-    Show-Step 1
-    $qrPopup.Visible = $true
-    $qrPopup.BringToFront()
-    $form.Refresh()
-    [System.Windows.Forms.Application]::DoEvents()
-    $bmpQr = New-Object System.Drawing.Bitmap($form.Width, $form.Height)
-    $form.DrawToBitmap($bmpQr, (New-Object System.Drawing.Rectangle(0, 0, $form.Width, $form.Height)))
-    $popupBmp = New-Object System.Drawing.Bitmap($qrPopup.Width, $qrPopup.Height)
-    $qrPopup.DrawToBitmap($popupBmp, (New-Object System.Drawing.Rectangle(0, 0, $qrPopup.Width, $qrPopup.Height)))
-    $clientScreen = $form.PointToScreen([System.Drawing.Point]::Empty)
-    $offsetX = ($clientScreen.X - $form.Left) + $qrPopup.Left
-    $offsetY = ($clientScreen.Y - $form.Top) + $qrPopup.Top
-    $gfx = [System.Drawing.Graphics]::FromImage($bmpQr)
-    $gfx.DrawImage($popupBmp, $offsetX, $offsetY)
-    $gfx.Dispose()
-    $popupBmp.Dispose()
-    $bmpQr.Save((Join-Path $CaptureScreenshots "sponsor_hover.png"), [System.Drawing.Imaging.ImageFormat]::Png)
-    $bmpQr.Dispose()
-
     $form.Close()
     $form.Dispose()
     Write-Output "SCREENSHOTS CAPTURED to $CaptureScreenshots"
