@@ -75,8 +75,8 @@ $script:State = @{
     Step2Done           = $false
     Step3Result         = "未执行"
     Step4Result         = "未执行"
-    VanguardResult      = "未卸载（无需重启）"
-    Step5CleanedCount   = 0
+    VanguardResult      = "未执行"
+    Step6CleanedCount   = 0
     ActiveTimer         = $null
 }
 
@@ -328,8 +328,8 @@ function Test-PathSafety {
     }
 
     if ($Category -eq "InstallDir") {
-        if ($leaf -notmatch "^(Riot Client|VALORANT|Riot Games)$" -and $leaf -notmatch "Riot.*Client|VALORANT") {
-            [void]$reasons.Add("目录名「$leaf」不是标准的 VALORANT / Riot Client 目录，为防误删已自动保护。")
+        if ($leaf -notmatch "^(Riot Client|VALORANT|Riot Games|Riot Vanguard)$" -and $leaf -notmatch "Riot.*(Client|Vanguard)|VALORANT") {
+            [void]$reasons.Add("目录名「$leaf」不是标准的 VALORANT / Riot Client / Riot Vanguard 目录，为防误删已自动保护。")
             return [PSCustomObject]@{ IsSafe = $false; Exists = $true; Reasons = @($reasons) }
         }
     } elseif ($Category -eq "CacheDir") {
@@ -714,19 +714,19 @@ function Backup-AndRemoveOrphanedEntry {
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Button x:Name="BtnBack" Grid.Column="0" Content="← 上一步" Style="{StaticResource SecondaryButton}" Margin="0,0,10,0"/>
-                                <TextBlock x:Name="TxtFooterNote" Grid.Column="1" Text="第 1 / 6 步" VerticalAlignment="Center" FontSize="12" Foreground="#6B7280"/>
+                                <TextBlock x:Name="TxtFooterNote" Grid.Column="1" Text="第 1 / 7 步" VerticalAlignment="Center" FontSize="12" Foreground="#6B7280"/>
                                 <Button x:Name="BtnSkip" Grid.Column="2" Content="跳过此步" Style="{StaticResource SecondaryButton}" Margin="0,0,10,0"/>
                                 <Button x:Name="BtnNext" Grid.Column="3" Content="下一步 →" Style="{StaticResource PrimaryButton}" MinWidth="180"/>
                             </Grid>
                         </Border>
 
-                        <!-- 6 个步骤页面容器 -->
+                        <!-- 7 个步骤页面容器 -->
                         <Grid>
                             <!-- ==================== 第 1 页 ==================== -->
                             <StackPanel x:Name="Page1" Visibility="Collapsed">
                                 <TextBlock Text="第 1 步：确认或选择 VALORANT 文件夹" FontSize="19" FontWeight="Bold" Foreground="#111827"/>
                                 <Border Background="#EEF4FF" BorderBrush="#C7DBFF" BorderThickness="1" CornerRadius="12" Padding="14,11" Margin="0,12,0,14">
-                                    <TextBlock Text="无需重启电脑，跟着左侧 6 步点按钮即可卸载 VALORANT 与 Riot Client。工具已自动体检电脑环境，你也可以点下方按钮手动选择文件夹。" TextWrapping="Wrap" FontSize="12.5" Foreground="#1E40AF" LineHeight="19"/>
+                                    <TextBlock Text="跟着左侧 7 步点按钮，即可依次卸载 VALORANT、Riot Client 与 Riot Vanguard 反作弊。工具已自动检测当前安装状态，也可手动选择文件夹。" TextWrapping="Wrap" FontSize="12.5" Foreground="#1E40AF" LineHeight="19"/>
                                 </Border>
 
                                 <Border Background="#F8FAFC" BorderBrush="#E5ECF6" BorderThickness="1" CornerRadius="12" Padding="14,11" Margin="0,0,0,14">
@@ -819,56 +819,70 @@ function Backup-AndRemoveOrphanedEntry {
                                 <Border Background="#F8FAFC" BorderBrush="#E5ECF6" BorderThickness="1" CornerRadius="12" Padding="16,14">
                                     <TextBlock x:Name="TxtP4Status" Text="正在检查..." TextWrapping="Wrap" FontSize="13.5" FontWeight="SemiBold" Foreground="#374151" LineHeight="22"/>
                                 </Border>
+                            </StackPanel>
 
-                                <!-- 可选卸载 Riot Vanguard 卡片 -->
-                                <Border x:Name="VgCard" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,16,0,0" Visibility="Collapsed">
-                                    <StackPanel>
-                                        <TextBlock Text="附加可选项：检测到 Riot Vanguard 反作弊程序" FontSize="13" FontWeight="Bold" Foreground="#B45309"/>
-                                        <TextBlock Text="保留它即可免重启完成本次卸载；如果以后彻底不玩拳头游戏，也可点下方按钮一并卸载（卸载反作弊驱动后建议稍后重启电脑）。" TextWrapping="Wrap" FontSize="12" Foreground="#92400E" Margin="0,5,0,10" LineHeight="18"/>
-                                        <Button x:Name="BtnUninstVg" Content="一并卸载 Riot Vanguard（可选）" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left"/>
-                                    </StackPanel>
+                            <!-- ==================== 第 5 页：卸载 Riot Vanguard ==================== -->
+                            <StackPanel x:Name="Page5" Visibility="Collapsed">
+                                <TextBlock Text="第 5 步：卸载 Riot Vanguard（反作弊）" FontSize="19" FontWeight="Bold" Foreground="#111827"/>
+                                <Border Background="#EEF4FF" BorderBrush="#C7DBFF" BorderThickness="1" CornerRadius="12" Padding="14,11" Margin="0,12,0,16">
+                                    <TextBlock Text="点击下面按钮后，工具会自动停止 Vanguard 的后台服务（vgc / vgk），并唤起官方卸载程序将其一并移除。弹出确认框时点击「是 / 卸载」即可。" TextWrapping="Wrap" FontSize="12.5" Foreground="#1E40AF" LineHeight="19"/>
+                                </Border>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                    <Button x:Name="BtnUninstVg" Content="停止服务并卸载 Riot Vanguard" Style="{StaticResource PrimaryButton}" MinWidth="260"/>
+                                    <Button x:Name="BtnCancelVgWait" Content="停止等待" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0" Visibility="Collapsed"/>
+                                </StackPanel>
+
+                                <ProgressBar x:Name="PbVg" Height="10" IsIndeterminate="True" Foreground="#2563EB" Background="#E5ECF6" BorderThickness="0" Visibility="Collapsed" Margin="0,0,0,14"/>
+
+                                <Border Background="#F8FAFC" BorderBrush="#E5ECF6" BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,14">
+                                    <TextBlock x:Name="TxtP5VgStatus" Text="正在检查..." TextWrapping="Wrap" FontSize="13.5" FontWeight="SemiBold" Foreground="#374151" LineHeight="22"/>
+                                </Border>
+
+                                <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="12" Padding="14,10">
+                                    <TextBlock Text="提示：Riot Vanguard 包含系统内核级反作弊驱动。卸载完成后可继续下一步，如需彻底释放驱动文件，建议稍后择机重启一次电脑。" TextWrapping="Wrap" FontSize="12" Foreground="#92400E" LineHeight="18"/>
                                 </Border>
                             </StackPanel>
 
-                            <!-- ==================== 第 5 页 ==================== -->
-                            <DockPanel x:Name="Page5" Visibility="Collapsed" LastChildFill="True">
+                            <!-- ==================== 第 6 页：残留文件夹清理 ==================== -->
+                            <DockPanel x:Name="Page6" Visibility="Collapsed" LastChildFill="True">
                                 <StackPanel DockPanel.Dock="Top">
-                                    <TextBlock Text="第 5 步：安全检查与清理残留文件夹（此步可跳过）" FontSize="19" FontWeight="Bold" Foreground="#111827"/>
+                                    <TextBlock Text="第 6 步：检查与清理残留文件夹（此步可跳过）" FontSize="19" FontWeight="Bold" Foreground="#111827"/>
                                     <Border Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,10,0,12">
                                         <TextBlock Text="操作警告：此步骤可跳过！勾选前请务必点「打开看一眼」自行核对文件夹内无其他软件或重要数据；默认使用隔离移动或回收站方式，请谨慎确认后再操作。" TextWrapping="Wrap" FontSize="12.5" FontWeight="Medium" Foreground="#B91C1C" LineHeight="19"/>
                                     </Border>
                                 </StackPanel>
 
                                 <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                                    <RadioButton x:Name="RbQuarantine" Content="方式 1：安全隔离移动 + 自动生成「一键还原」工具（推荐，随时原路复原）" IsChecked="True" FontSize="12.5" Foreground="#374151" Margin="0,0,0,6"/>
-                                    <RadioButton x:Name="RbRecycle" Content="方式 2：移入 Windows 桌面回收站（可在桌面回收站手动还原）" FontSize="12.5" Foreground="#374151" Margin="0,0,0,12"/>
+                                    <RadioButton x:Name="RbQuarantine" Content="方式 1：隔离移动到同盘备份目录 + 生成「一键还原」脚本（推荐）" IsChecked="True" FontSize="12.5" Foreground="#374151" Margin="0,0,0,6"/>
+                                    <RadioButton x:Name="RbRecycle" Content="方式 2：移入 Windows 桌面回收站（可在回收站手动还原）" FontSize="12.5" Foreground="#374151" Margin="0,0,0,12"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <Button x:Name="BtnCleanChecked" Grid.Column="0" Content="安全清理已勾选的项目" Style="{StaticResource SuccessButton}" MinWidth="200"/>
-                                        <TextBlock x:Name="TxtP5Status" Grid.Column="1" Text="" TextWrapping="Wrap" VerticalAlignment="Center" Margin="14,0,0,0" FontSize="12" Foreground="#6B7280"/>
+                                        <Button x:Name="BtnCleanChecked" Grid.Column="0" Content="清理已勾选的项目" Style="{StaticResource SuccessButton}" MinWidth="200"/>
+                                        <TextBlock x:Name="TxtP6Status" Grid.Column="1" Text="" TextWrapping="Wrap" VerticalAlignment="Center" Margin="14,0,0,0" FontSize="12" Foreground="#6B7280"/>
                                     </Grid>
                                 </StackPanel>
 
                                 <Border Background="#F8FAFC" BorderBrush="#E5ECF6" BorderThickness="1" CornerRadius="12" Padding="8">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                        <StackPanel x:Name="P5ListHost"/>
+                                        <StackPanel x:Name="P6ListHost"/>
                                     </ScrollViewer>
                                 </Border>
                             </DockPanel>
 
-                            <!-- ==================== 第 6 页 ==================== -->
-                            <StackPanel x:Name="Page6" Visibility="Collapsed">
-                                <TextBlock Text="全部完成！卸载与安全清理报告" FontSize="20" FontWeight="Bold" Foreground="#15803D"/>
+                            <!-- ==================== 第 7 页：完成报告 ==================== -->
+                            <StackPanel x:Name="Page7" Visibility="Collapsed">
+                                <TextBlock Text="全部完成！卸载与清理汇总报告" FontSize="20" FontWeight="Bold" Foreground="#15803D"/>
                                 <Border Background="#F8FAFC" BorderBrush="#E5ECF6" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,14,0,16">
                                     <TextBlock x:Name="TxtFinalReport" Text="" TextWrapping="Wrap" FontSize="13" Foreground="#374151" LineHeight="24"/>
                                 </Border>
 
                                 <Border x:Name="RestoreCard" Background="#ECFDF3" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,16" Visibility="Collapsed">
                                     <StackPanel>
-                                        <TextBlock Text="您的「后悔药」已自动准备好（未永久删除任何文件）" FontSize="14" FontWeight="Bold" Foreground="#15803D"/>
+                                        <TextBlock Text="已生成本次隔离备份与「一键还原」入口" FontSize="14" FontWeight="Bold" Foreground="#15803D"/>
                                         <TextBlock x:Name="TxtResDesc" Text="" TextWrapping="Wrap" FontSize="12.5" Foreground="#166534" Margin="0,6,0,12" LineHeight="19"/>
                                         <Button x:Name="BtnOpenBackupDir" Content="打开「一键还原」所在文件夹" Style="{StaticResource SuccessButton}" HorizontalAlignment="Left"/>
                                     </StackPanel>
@@ -922,9 +936,10 @@ foreach ($name in @(
     "Page1", "TxtDetectSummary", "TxtValDir", "BtnBrowseVal", "TxtValSafety", "TxtRiotDir", "BtnBrowseRiot", "TxtRiotSafety",
     "Page2", "BtnRefreshProc", "ListProcs", "BtnKillProcs", "TxtP2Status",
     "Page3", "BtnUninstVal", "BtnCancelValWait", "PbVal", "TxtP3Status",
-    "Page4", "BtnUninstRiot", "BtnCancelRiotWait", "PbRiot", "TxtP4Status", "VgCard", "BtnUninstVg",
-    "Page5", "P5ListHost", "RbQuarantine", "RbRecycle", "BtnCleanChecked", "TxtP5Status",
-    "Page6", "TxtFinalReport", "RestoreCard", "TxtResDesc", "BtnOpenBackupDir", "BtnOpenLog",
+    "Page4", "BtnUninstRiot", "BtnCancelRiotWait", "PbRiot", "TxtP4Status",
+    "Page5", "BtnUninstVg", "BtnCancelVgWait", "PbVg", "TxtP5VgStatus",
+    "Page6", "P6ListHost", "RbQuarantine", "RbRecycle", "BtnCleanChecked", "TxtP6Status",
+    "Page7", "TxtFinalReport", "RestoreCard", "TxtResDesc", "BtnOpenBackupDir", "BtnOpenLog",
     "GithubPill", "SponsorPopover", "ImgSponsorQr"
 )) {
     $controls[$name] = $window.FindName($name)
@@ -982,21 +997,22 @@ $window.Add_Deactivated({
     $controls["SponsorPopover"].Visibility = [System.Windows.Visibility]::Collapsed
 })
 
-# 构建左侧 6 步导航行
+# 构建左侧 7 步导航行
 $stepTitles = @(
     "选择游戏文件夹",
     "关闭后台程序",
     "卸载 VALORANT",
     "卸载 Riot Client",
-    "安全清理残留",
-    "完成与恢复保障"
+    "卸载 Riot Vanguard",
+    "清理残留文件夹",
+    "完成与恢复入口"
 )
 $script:NavRows = @()
 for ($i = 0; $i -lt $stepTitles.Count; $i++) {
     $rowBorder = New-Object System.Windows.Controls.Border
     $rowBorder.CornerRadius = New-Object System.Windows.CornerRadius(10)
-    $rowBorder.Padding = New-Object System.Windows.Thickness(10, 9, 10, 9)
-    $rowBorder.Margin = New-Object System.Windows.Thickness(0, 0, 0, 5)
+    $rowBorder.Padding = New-Object System.Windows.Thickness(10, 7, 10, 7)
+    $rowBorder.Margin = New-Object System.Windows.Thickness(0, 0, 0, 3)
 
     $sp = New-Object System.Windows.Controls.StackPanel
     $sp.Orientation = [System.Windows.Controls.Orientation]::Horizontal
@@ -1102,7 +1118,7 @@ function Refresh-Page1Detection {
     $lines = @()
     $lines += if ($valEntry)  { "• VALORANT（无畏契约）：已安装" } else { "• VALORANT（无畏契约）：未检测到已安装" }
     $lines += if ($riotEntry) { "• Riot Client（拳头客户端）：已安装" } else { "• Riot Client（拳头客户端）：未检测到已安装" }
-    $lines += if ($vgEntry)   { "• Riot Vanguard（反作弊）：已安装（默认保留，卸载客户端无需重启）" } else { "• Riot Vanguard（反作弊）：未检测到" }
+    $lines += if ($vgEntry -or (Test-Path -LiteralPath "C:\Program Files\Riot Vanguard\installer.exe")) { "• Riot Vanguard（反作弊）：已安装（将在第 5 步一并卸载）" } else { "• Riot Vanguard（反作弊）：未检测到" }
     if ($others.Count -gt 0) {
         $oNames = ($others | ForEach-Object { $_.DisplayName }) -join "、"
         $lines += "• 注意：还检测到其他拳头游戏（$oNames），若不卸载它们，第 4 步拳头客户端可能会拒绝卸载。"
@@ -1331,21 +1347,19 @@ $controls["BtnUninstVal"].Add_Click({
 })
 
 # ==============================================================================
-# 第 4 页逻辑：卸载 Riot Client + 可选 Vanguard
+# 第 4 页逻辑：卸载 Riot Client
 # ==============================================================================
 $script:CurrentRiotEntry = $null
-$script:CurrentVgEntry = $null
 function Refresh-Page4Riot {
     $apps = Get-InstalledApps
     $script:CurrentRiotEntry = @($apps | Where-Object { $_.DisplayName -eq "Riot Client" -or $_.PSChildName -match "^Riot Game Riot_Client" }) | Select-Object -First 1
-    $script:CurrentVgEntry   = @($apps | Where-Object { $_.DisplayName -eq "Riot Vanguard" }) | Select-Object -First 1
     $others = @($apps | Where-Object {
         $_.PSChildName -match "^Riot Game " -and $_.DisplayName -ne "VALORANT" -and $_.DisplayName -ne "Riot Client" -and $_.PSChildName -notmatch "^Riot Game (valorant|Riot_Client)"
     })
 
     if (-not $script:CurrentRiotEntry) {
         $controls["BtnUninstRiot"].IsEnabled = $false
-        $controls["TxtP4Status"].Text = "✓ Riot Client 已卸载干净（或原本未安装）！`r`n您可以点击右下角「下一步」查看是否有残留文件夹。"
+        $controls["TxtP4Status"].Text = "✓ Riot Client 已卸载干净（或原本未安装）！`r`n请点击右下角「下一步」继续卸载 Riot Vanguard 反作弊。"
         $controls["TxtP4Status"].Foreground = $brSuccess
         if ($script:State.Step4Result -eq "未执行") { $script:State.Step4Result = "未安装 / 已卸载" }
     } else {
@@ -1359,9 +1373,6 @@ function Refresh-Page4Riot {
             $controls["TxtP4Status"].Foreground = $brTextDark
         }
     }
-
-    $hasVg = ($null -ne $script:CurrentVgEntry) -or (Test-Path -LiteralPath "C:\Program Files\Riot Vanguard\installer.exe")
-    $controls["VgCard"].Visibility = if ($hasVg) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
 }
 
 $controls["BtnCancelRiotWait"].Add_Click({
@@ -1386,39 +1397,81 @@ $controls["BtnUninstRiot"].Add_Click({
         -OnFinished { param($ok, $summary); $script:State.Step4Result = $summary; if ($ok) { Refresh-Page4Riot } }
 })
 
+# ==============================================================================
+# 第 5 页逻辑：卸载 Riot Vanguard（反作弊）
+# ==============================================================================
+$script:CurrentVgEntry = $null
+$script:VanguardInstallerPath = "C:\Program Files\Riot Vanguard\installer.exe"
+
+function Refresh-Page5Vanguard {
+    $apps = Get-InstalledApps
+    $script:CurrentVgEntry = @($apps | Where-Object { $_.DisplayName -eq "Riot Vanguard" }) | Select-Object -First 1
+    $hasExe = Test-Path -LiteralPath $script:VanguardInstallerPath
+
+    if (-not $script:CurrentVgEntry -and -not $hasExe) {
+        $controls["BtnUninstVg"].IsEnabled = $false
+        $controls["TxtP5VgStatus"].Text = "✓ 未在电脑上检测到 Riot Vanguard（可能已卸载干净或原本未安装）。`r`n请直接点击右下角「下一步」检查残留文件夹！"
+        $controls["TxtP5VgStatus"].Foreground = $brSuccess
+        if ($script:State.VanguardResult -eq "未执行") { $script:State.VanguardResult = "未安装 / 已卸载" }
+    } else {
+        $controls["BtnUninstVg"].IsEnabled = $true
+        $controls["TxtP5VgStatus"].Text = "已检测到 Riot Vanguard 反作弊程序，请点击上方蓝色按钮停止服务并一并卸载。"
+        $controls["TxtP5VgStatus"].Foreground = $brTextDark
+    }
+}
+
+$controls["BtnCancelVgWait"].Add_Click({
+    if ($controls["BtnCancelVgWait"].Tag) {
+        & $controls["BtnCancelVgWait"].Tag $false "用户手动停止等待"
+        $controls["TxtP5VgStatus"].Text = "已停止等待。您可以重新点击卸载，或者点击右下角「下一步」。"
+        $controls["TxtP5VgStatus"].Foreground = $brWarn
+    }
+})
+
 $controls["BtnUninstVg"].Add_Click({
-    $confirm = [System.Windows.MessageBox]::Show(
-        "确定要一并卸载 Riot Vanguard 反作弊吗？`r`n`r`n卸载反作弊驱动后，可能需要重启一次电脑才能完全释放文件。",
-        "确认卸载 Riot Vanguard",
-        [System.Windows.MessageBoxButton]::YesNo,
-        [System.Windows.MessageBoxImage]::Question
-    )
-    if ($confirm -ne [System.Windows.MessageBoxResult]::Yes) { return }
+    $controls["TxtP5VgStatus"].Text = "正在停止 Vanguard 托盘与服务 (vgc / vgk)，请稍候..."
+    $controls["TxtP5VgStatus"].Foreground = $brBrand
+    $window.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Background)
 
     $null = Stop-RiotAndVanguardProcesses -StopVgcService
-    try { $null = & sc.exe stop vgc 2>&1; $null = & sc.exe stop vgk 2>&1 } catch {}
+    try {
+        $null = & sc.exe stop vgc 2>&1
+        $null = & sc.exe stop vgk 2>&1
+        Start-Sleep -Seconds 1
+    } catch {}
 
+    Refresh-Page5Vanguard
     if ($script:CurrentVgEntry) {
         Start-GuidedUninstall -AppEntry $script:CurrentVgEntry -FriendlyLabel "Riot Vanguard" `
-            -StatusControl $controls["TxtP4Status"] -ProgressBar $controls["PbRiot"] `
-            -ActionButton $controls["BtnUninstVg"] -CancelWaitButton $controls["BtnCancelRiotWait"] `
-            -OnFinished { param($ok, $summary); $script:State.VanguardResult = if ($ok) { "已卸载（建议稍后重启）" } else { $summary }; Refresh-Page4Riot }
-    } elseif (Test-Path -LiteralPath "C:\Program Files\Riot Vanguard\installer.exe") {
-        Start-Process -FilePath "C:\Program Files\Riot Vanguard\installer.exe" -ArgumentList "--uninstall"
-        $script:State.VanguardResult = "已启动卸载程序"
-        $controls["TxtP4Status"].Text = "已启动 Riot Vanguard 卸载程序，请在弹出的窗口中完成确认。"
-        $controls["TxtP4Status"].Foreground = $brBrand
+            -StatusControl $controls["TxtP5VgStatus"] -ProgressBar $controls["PbVg"] `
+            -ActionButton $controls["BtnUninstVg"] -CancelWaitButton $controls["BtnCancelVgWait"] `
+            -OnFinished {
+                param($ok, $summary)
+                $script:State.VanguardResult = if ($ok) { "卸载成功（建议稍后重启释放驱动）" } else { $summary }
+                Refresh-Page5Vanguard
+            }
+    } elseif (Test-Path -LiteralPath $script:VanguardInstallerPath) {
+        try {
+            $pVg = Start-Process -FilePath $script:VanguardInstallerPath -ArgumentList "--uninstall" -PassThru -ErrorAction Stop
+            $controls["TxtP5VgStatus"].Text = "已启动 Riot Vanguard 官方卸载程序，请在弹出的窗口中点击确认并等待完成..."
+            $controls["TxtP5VgStatus"].Foreground = $brBrand
+            $script:State.VanguardResult = "已执行卸载程序"
+            Write-AppLog "Started fallback Vanguard installer.exe --uninstall (PID $($pVg.Id))"
+        } catch {
+            $controls["TxtP5VgStatus"].Text = "启动 Vanguard 卸载程序失败：$($_.Exception.Message)"
+            $controls["TxtP5VgStatus"].Foreground = $brDanger
+        }
     }
 })
 
 # ==============================================================================
-# 第 5 页逻辑：安全清理残留文件夹
+# 第 6 页逻辑：检查与清理残留文件夹
 # ==============================================================================
-$script:Page5CheckItems = New-Object System.Collections.ArrayList
+$script:Page6CheckItems = New-Object System.Collections.ArrayList
 
-function Refresh-Page5Folders {
-    $controls["P5ListHost"].Children.Clear()
-    $script:Page5CheckItems.Clear()
+function Refresh-Page6Folders {
+    $controls["P6ListHost"].Children.Clear()
+    $script:Page6CheckItems.Clear()
 
     $candidates = @()
     if (-not [string]::IsNullOrWhiteSpace($script:State.SelectedValorantDir)) {
@@ -1427,8 +1480,9 @@ function Refresh-Page5Folders {
     if (-not [string]::IsNullOrWhiteSpace($script:State.SelectedRiotDir)) {
         $candidates += [PSCustomObject]@{ Label = "Riot Client 安装文件夹"; Path = $script:State.SelectedRiotDir; Category = "InstallDir" }
     }
-    foreach ($def in @("C:\Riot Games\VALORANT", "C:\Riot Games\Riot Client")) {
-        $candidates += [PSCustomObject]@{ Label = "默认残留目录"; Path = $def; Category = "InstallDir" }
+    foreach ($def in @("C:\Riot Games\VALORANT", "C:\Riot Games\Riot Client", "C:\Program Files\Riot Vanguard")) {
+        $lbl = if ($def -match "Vanguard") { "Riot Vanguard 残留目录" } else { "默认残留目录" }
+        $candidates += [PSCustomObject]@{ Label = $lbl; Path = $def; Category = "InstallDir" }
     }
     $candidates += [PSCustomObject]@{ Label = "本地配置缓存 (LocalAppData)"; Path = (Join-Path $env:LOCALAPPDATA "Riot Games"); Category = "CacheDir" }
     $candidates += [PSCustomObject]@{ Label = "公共日志缓存 (ProgramData)"; Path = (Join-Path $env:PROGRAMDATA "Riot Games"); Category = "CacheDir" }
@@ -1446,20 +1500,20 @@ function Refresh-Page5Folders {
 
     if ($existingItems.Count -eq 0) {
         $emptyTxt = New-Object System.Windows.Controls.TextBlock
-        $emptyTxt.Text = "✓ 非常干净！电脑上已经没有任何 VALORANT 或 Riot Client 残留文件夹，请直接点击右下角「下一步」完成！"
+        $emptyTxt.Text = "✓ 未检测到 VALORANT、Riot Client 或 Riot Vanguard 的残留文件夹，请直接点击右下角「下一步」查看汇总报告！"
         $emptyTxt.FontSize = 13.5
         $emptyTxt.FontWeight = [System.Windows.FontWeights]::SemiBold
         $emptyTxt.Foreground = $brSuccess
         $emptyTxt.TextWrapping = [System.Windows.TextWrapping]::Wrap
         $emptyTxt.Margin = New-Object System.Windows.Thickness(10, 14, 10, 14)
-        [void]$controls["P5ListHost"].Children.Add($emptyTxt)
+        [void]$controls["P6ListHost"].Children.Add($emptyTxt)
         $controls["BtnCleanChecked"].IsEnabled = $false
-        $controls["TxtP5Status"].Text = "无需清理残留文件夹。"
+        $controls["TxtP6Status"].Text = "无需清理残留文件夹。"
         return
     }
 
     $controls["BtnCleanChecked"].IsEnabled = $true
-    $controls["TxtP5Status"].Text = "可先点「打开看一眼」核对文件夹内容，确认无误再打勾清理（默认均不勾选）。"
+    $controls["TxtP6Status"].Text = "请先点「打开看一眼」核对文件夹内容，确认无重要文件再打勾清理（默认均不勾选）。"
 
     foreach ($item in $existingItems) {
         $safety = Test-PathSafety -Path $item.Path -Category $item.Category
@@ -1500,10 +1554,10 @@ function Refresh-Page5Folders {
         $safeTb.TextWrapping = [System.Windows.TextWrapping]::Wrap
         $safeTb.Margin = New-Object System.Windows.Thickness(20, 0, 0, 0)
         if ($safety.IsSafe) {
-            $safeTb.Text = "✓ 安全体检通过：未发现其他软件，可勾选后安全移除"
+            $safeTb.Text = "✓ 自动扫描未发现其他第三方程序，请自行核对后再决定是否勾选"
             $safeTb.Foreground = $brSuccess
         } else {
-            $safeTb.Text = "⚠ 已自动保护（禁止勾选）：$($safety.Reasons -join ' ')"
+            $safeTb.Text = "⚠ 已自动拦截（禁止勾选）：$($safety.Reasons -join ' ')"
             $safeTb.Foreground = $brDanger
         }
         [void]$leftSp.Children.Add($safeTb)
@@ -1526,13 +1580,13 @@ function Refresh-Page5Folders {
         [void]$grid.Children.Add($btnOpen)
 
         $card.Child = $grid
-        [void]$controls["P5ListHost"].Children.Add($card)
-        [void]$script:Page5CheckItems.Add([PSCustomObject]@{ CheckBox = $chk; Path = $item.Path; Category = $item.Category })
+        [void]$controls["P6ListHost"].Children.Add($card)
+        [void]$script:Page6CheckItems.Add([PSCustomObject]@{ CheckBox = $chk; Path = $item.Path; Category = $item.Category })
     }
 }
 
 $controls["BtnCleanChecked"].Add_Click({
-    $selected = @($script:Page5CheckItems | Where-Object { $_.CheckBox.IsEnabled -and $_.CheckBox.IsChecked })
+    $selected = @($script:Page6CheckItems | Where-Object { $_.CheckBox.IsEnabled -and $_.CheckBox.IsChecked })
     if ($selected.Count -eq 0) {
         [System.Windows.MessageBox]::Show(
             "您还没有勾选任何文件夹。`r`n`r`n如果想清理，请先在上方文件夹前面的小方框里打勾；如果不想清理，直接点右下角「跳过，直接完成」即可！",
@@ -1544,10 +1598,10 @@ $controls["BtnCleanChecked"].Add_Click({
     }
 
     $mode = if ($controls["RbRecycle"].IsChecked) { "RecycleBin" } else { "Quarantine" }
-    $modeName = if ($mode -eq "RecycleBin") { "移入 Windows 回收站" } else { "安全隔离移动（可一键还原）" }
+    $modeName = if ($mode -eq "RecycleBin") { "移入 Windows 回收站" } else { "隔离移动到同盘备份目录" }
     $confirm = [System.Windows.MessageBox]::Show(
-        "即将把已勾选的 $($selected.Count) 个文件夹以「$modeName」方式移除（不会永久删除）。`r`n`r`n是否立即执行？",
-        "确认安全清理",
+        "即将把已勾选的 $($selected.Count) 个文件夹以「$modeName」方式移除。请确认其中不含其他软件或重要资料。`r`n`r`n是否立即执行？",
+        "确认清理",
         [System.Windows.MessageBoxButton]::YesNo,
         [System.Windows.MessageBoxImage]::Question
     )
@@ -1557,7 +1611,7 @@ $controls["BtnCleanChecked"].Add_Click({
     $okCnt = 0; $failMsgs = @()
     foreach ($s in $selected) {
         $res = Remove-ItemRecoverably -TargetPath $s.Path -Category $s.Category -Mode $mode
-        if ($res.Success) { $okCnt++; $script:State.Step5CleanedCount++ }
+        if ($res.Success) { $okCnt++; $script:State.Step6CleanedCount++ }
         else { $failMsgs += "$($s.Path)：$($res.Message)" }
     }
 
@@ -1568,15 +1622,15 @@ $controls["BtnCleanChecked"].Add_Click({
         }
     }
 
-    Refresh-Page5Folders
+    Refresh-Page6Folders
     if ($failMsgs.Count -eq 0) {
-        $controls["TxtP5Status"].Text = "✓ 已成功安全移除 $okCnt 个项目！请点击右下角「下一步」查看完成报告。"
-        $controls["TxtP5Status"].Foreground = $brSuccess
+        $controls["TxtP6Status"].Text = "✓ 已移除 $okCnt 个项目！请点击右下角「下一步」查看汇总报告。"
+        $controls["TxtP6Status"].Foreground = $brSuccess
     } else {
-        $controls["TxtP5Status"].Text = "已移除 $okCnt 项，有 $($failMsgs.Count) 项被占用未能移动（原文件完整无损）。"
-        $controls["TxtP5Status"].Foreground = $brWarn
+        $controls["TxtP6Status"].Text = "已移除 $okCnt 项，有 $($failMsgs.Count) 项被占用未能移动（建议重启后手动处理）。"
+        $controls["TxtP6Status"].Foreground = $brWarn
         [System.Windows.MessageBox]::Show(
-            "以下项目因为正被打开或占用，暂时未能移动（请关闭对应的文件夹窗口后重试，或直接跳过）：`r`n`r`n" + ($failMsgs -join "`r`n"),
+            "以下项目因被系统或窗口占用暂时未能移动（若为 Vanguard 驱动目录，重启电脑后即可删除）：`r`n`r`n" + ($failMsgs -join "`r`n"),
             "部分文件夹被占用",
             [System.Windows.MessageBoxButton]::OK,
             [System.Windows.MessageBoxImage]::Warning
@@ -1585,7 +1639,7 @@ $controls["BtnCleanChecked"].Add_Click({
 })
 
 # ==============================================================================
-# 第 6 页逻辑：完成报告 + 一键还原入口
+# 第 7 页逻辑：完成报告 + 一键还原入口
 # ==============================================================================
 $controls["BtnOpenBackupDir"].Add_Click({
     if (Test-Path -LiteralPath $script:SessionBackupDir) {
@@ -1598,33 +1652,33 @@ $controls["BtnOpenLog"].Add_Click({
     }
 })
 
-function Refresh-Page6Summary {
+function Refresh-Page7Summary {
     $lines = @(
         "本次卸载向导执行汇总：",
         "1. 关闭后台程序（Riot Client / Vanguard 托盘）：$(if ($script:State.Step2Done) { '已确认干净' } else { '已跳过' })",
         "2. 卸载 VALORANT（无畏契约）：$($script:State.Step3Result)",
         "3. 卸载 Riot Client（拳头客户端）：$($script:State.Step4Result)",
-        "4. Riot Vanguard 反作弊：$($script:State.VanguardResult)",
-        "5. 安全清理残留文件夹：共移除 $($script:State.Step5CleanedCount) 个项目"
+        "4. 卸载 Riot Vanguard（反作弊）：$($script:State.VanguardResult)",
+        "5. 残留文件夹清理：共处理 $($script:State.Step6CleanedCount) 个项目"
     )
     $controls["TxtFinalReport"].Text = ($lines -join "`r`n")
 
     if ($script:MovedRecords.Count -gt 0 -or $script:RegistryBackups.Count -gt 0) {
         $controls["RestoreCard"].Visibility = [System.Windows.Visibility]::Visible
-        $controls["TxtResDesc"].Text = "如果过几天发现其他软件有任何异常，随时双击备份文件夹里的「一键还原.bat」，所有文件都会原路恢复！确认一切正常后再手动删除隔离目录即可。`r`n备份位置：$($script:SessionBackupDir)"
+        $controls["TxtResDesc"].Text = "如需恢复本次隔离移动的文件夹或注册表备份，可双击备份目录内的「一键还原.bat」；确认系统和其他软件正常后再手动删除隔离目录。`r`n备份位置：$($script:SessionBackupDir)"
     } else {
         $controls["RestoreCard"].Visibility = [System.Windows.Visibility]::Collapsed
     }
 }
 
 # ==============================================================================
-# 步骤切换与导航控制
+# 步骤切换与导航控制（共 7 步）
 # ==============================================================================
 function Show-Step {
     param([int]$Step)
     $script:State.CurrentStep = $Step
 
-    for ($s = 1; $s -le 6; $s++) {
+    for ($s = 1; $s -le 7; $s++) {
         $controls["Page$s"].Visibility = if ($s -eq $Step) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
         $nr = $script:NavRows[$s - 1]
         if ($s -lt $Step) {
@@ -1651,24 +1705,25 @@ function Show-Step {
         }
     }
 
-    $controls["BtnBack"].Visibility = if ($Step -gt 1 -and $Step -lt 6) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-    $controls["BtnSkip"].Visibility = if ($Step -ge 2 -and $Step -le 5) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-    $controls["BtnSkip"].Content = if ($Step -eq 5) { "跳过，直接完成" } else { "跳过此步" }
+    $controls["BtnBack"].Visibility = if ($Step -gt 1 -and $Step -lt 7) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    $controls["BtnSkip"].Visibility = if ($Step -ge 2 -and $Step -le 6) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    $controls["BtnSkip"].Content = if ($Step -eq 6) { "跳过，直接完成" } else { "跳过此步" }
 
     switch ($Step) {
-        1 { Refresh-Page1Detection; $controls["BtnNext"].Content = "开始第 2 步：关闭后台 →"; $controls["TxtFooterNote"].Text = "第 1 / 6 步 · 确认游戏文件夹" }
-        2 { Refresh-Page2Processes; $controls["BtnNext"].Content = "下一步：卸载 VALORANT →"; $controls["TxtFooterNote"].Text = "第 2 / 6 步 · 关闭后台程序" }
-        3 { Refresh-Page3Valorant;  $controls["BtnNext"].Content = "下一步：卸载 Riot Client →"; $controls["TxtFooterNote"].Text = "第 3 / 6 步 · 卸载无畏契约" }
-        4 { Refresh-Page4Riot;      $controls["BtnNext"].Content = "下一步：检查残留文件夹 →"; $controls["TxtFooterNote"].Text = "第 4 / 6 步 · 卸载拳头客户端" }
-        5 { Refresh-Page5Folders;   $controls["BtnNext"].Content = "下一步：查看完成报告 →"; $controls["TxtFooterNote"].Text = "第 5 / 6 步 · 可选安全清理" }
-        6 { Refresh-Page6Summary;   $controls["BtnNext"].Content = "完成并关闭"; $controls["TxtFooterNote"].Text = "全部步骤已完成" }
+        1 { Refresh-Page1Detection;  $controls["BtnNext"].Content = "开始第 2 步：关闭后台 →"; $controls["TxtFooterNote"].Text = "第 1 / 7 步 · 确认游戏文件夹" }
+        2 { Refresh-Page2Processes;  $controls["BtnNext"].Content = "下一步：卸载 VALORANT →"; $controls["TxtFooterNote"].Text = "第 2 / 7 步 · 关闭后台程序" }
+        3 { Refresh-Page3Valorant;   $controls["BtnNext"].Content = "下一步：卸载 Riot Client →"; $controls["TxtFooterNote"].Text = "第 3 / 7 步 · 卸载无畏契约" }
+        4 { Refresh-Page4Riot;       $controls["BtnNext"].Content = "下一步：卸载 Vanguard →"; $controls["TxtFooterNote"].Text = "第 4 / 7 步 · 卸载拳头客户端" }
+        5 { Refresh-Page5Vanguard;   $controls["BtnNext"].Content = "下一步：检查残留文件夹 →"; $controls["TxtFooterNote"].Text = "第 5 / 7 步 · 卸载反作弊驱动" }
+        6 { Refresh-Page6Folders;    $controls["BtnNext"].Content = "下一步：查看汇总报告 →"; $controls["TxtFooterNote"].Text = "第 6 / 7 步 · 可选残留清理" }
+        7 { Refresh-Page7Summary;    $controls["BtnNext"].Content = "完成并关闭"; $controls["TxtFooterNote"].Text = "全部步骤已完成" }
     }
 }
 
 $controls["BtnBack"].Add_Click({ if ($script:State.CurrentStep -gt 1) { Show-Step ($script:State.CurrentStep - 1) } })
-$controls["BtnSkip"].Add_Click({ if ($script:State.CurrentStep -lt 6) { Show-Step ($script:State.CurrentStep + 1) } })
+$controls["BtnSkip"].Add_Click({ if ($script:State.CurrentStep -lt 7) { Show-Step ($script:State.CurrentStep + 1) } })
 $controls["BtnNext"].Add_Click({
-    if ($script:State.CurrentStep -lt 6) { Show-Step ($script:State.CurrentStep + 1) }
+    if ($script:State.CurrentStep -lt 7) { Show-Step ($script:State.CurrentStep + 1) }
     else { $window.Close() }
 })
 
@@ -1680,7 +1735,7 @@ $window.Add_Closing({
 
 Show-Step 1
 
-# 截图导出模式（高分矢量渲染 6 个核心功能页面）
+# 截图导出模式（高分矢量渲染 7 个核心功能页面）
 if (-not [string]::IsNullOrWhiteSpace($CaptureScreenshots)) {
     if (-not (Test-Path -LiteralPath $CaptureScreenshots)) {
         New-Item -ItemType Directory -Path $CaptureScreenshots -Force | Out-Null
@@ -1697,7 +1752,7 @@ if (-not [string]::IsNullOrWhiteSpace($CaptureScreenshots)) {
     }
 
     $rootEl = $controls["RootGrid"]
-    for ($stepIdx = 1; $stepIdx -le 6; $stepIdx++) {
+    for ($stepIdx = 1; $stepIdx -le 7; $stepIdx++) {
         Show-Step $stepIdx
         $controls["SponsorPopover"].Visibility = [System.Windows.Visibility]::Collapsed
         & $flushUi
@@ -1728,10 +1783,10 @@ if ($SelfTest) {
     }
     $controls["SponsorPopover"].Visibility = [System.Windows.Visibility]::Visible
     $controls["SponsorPopover"].Visibility = [System.Windows.Visibility]::Collapsed
-    for ($stepIdx = 1; $stepIdx -le 6; $stepIdx++) {
+    for ($stepIdx = 1; $stepIdx -le 7; $stepIdx++) {
         Show-Step $stepIdx
     }
-    Write-Output "WPF GUI SELF-TEST PASSED (All 6 wizard steps + GitHub pill & upward speech-bubble sponsor popover verified)"
+    Write-Output "WPF GUI SELF-TEST PASSED (All 7 wizard steps incl. Riot Vanguard + GitHub pill & sponsor popover verified)"
     exit 0
 }
 

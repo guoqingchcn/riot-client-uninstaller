@@ -515,8 +515,8 @@ function Test-PathSafety {
 
     # 4. 目录名白名单校验
     if ($Category -eq "InstallDir") {
-        if ($leaf -notmatch "^(Riot Client|VALORANT|Riot Games)$" -and $leaf -notmatch "Riot.*Client|VALORANT") {
-            [void]$reasons.Add("目录名 '$leaf' 不是标准的 Riot Client / VALORANT 目录，已自动拦截以防误删其他软件。")
+        if ($leaf -notmatch "^(Riot Client|VALORANT|Riot Games|Riot Vanguard)$" -and $leaf -notmatch "Riot.*(Client|Vanguard)|VALORANT") {
+            [void]$reasons.Add("目录名 '$leaf' 不是标准的 Riot Client / VALORANT / Riot Vanguard 目录，已自动拦截以防误删其他软件。")
             return [PSCustomObject]@{ IsSafe = $false; HardBlocked = $true; Reasons = @($reasons) }
         }
     } elseif ($Category -eq "CacheDir") {
@@ -973,47 +973,45 @@ try {
         }
     }
 
-    # 附加步骤（可选）：检查 Riot Vanguard 反作弊
+    # 步骤 7：一并卸载 Riot Vanguard 反作弊
+    Write-Step "步骤 7：停止服务并卸载 Riot Vanguard（反作弊）"
     $appsNow = Get-InstalledApps
     $vanguardEntries = @($appsNow | Where-Object { $_.DisplayName -eq "Riot Vanguard" })
     $vanguardInstaller = "C:\Program Files\Riot Vanguard\installer.exe"
-    if ($vanguardEntries.Count -gt 0 -or (Test-Path -LiteralPath $vanguardInstaller)) {
-        Write-Step "附加步骤（可选）：检测到 Riot Vanguard 反作弊"
-        Write-Log "  说明：保留 Vanguard 无需重启电脑；若不再玩 Riot 游戏，也可选择在此一并卸载 Vanguard。" Gray
+    if ($vanguardEntries.Count -eq 0 -and -not (Test-Path -LiteralPath $vanguardInstaller)) {
+        Write-Log "  未检测到 Riot Vanguard 反作弊（可能已卸载或原本未安装）。" Green
+    } else {
         if ($DryRun) {
-            Write-Log "  [模拟] 实际运行时会询问是否一并卸载 Riot Vanguard（默认跳过）。" Magenta
+            Write-Log "  [模拟] 将停止 vgc / vgk 服务并执行 Riot Vanguard 官方卸载程序。" Magenta
         } else {
-            $uninstVg = Read-Host "  是否一并卸载 Riot Vanguard？(卸载驱动后可能需要重启电脑) 输入 Y 卸载，回车跳过 [默认 N]"
-            if ($uninstVg -match '^[Yy]$') {
-                Stop-RiotAndVanguardProcesses -StopVgcService -Quiet
-                try {
-                    $null = & sc.exe stop vgc 2>&1
-                    $null = & sc.exe stop vgk 2>&1
-                    Start-Sleep -Seconds 2
-                } catch {}
+            Stop-RiotAndVanguardProcesses -StopVgcService -Quiet
+            try {
+                Write-Log "  正在停止 Vanguard 服务 (vgc / vgk)..." Yellow
+                $null = & sc.exe stop vgc 2>&1
+                $null = & sc.exe stop vgk 2>&1
+                Start-Sleep -Seconds 2
+            } catch {}
 
-                if ($vanguardEntries.Count -gt 0) {
-                    foreach ($vgEntry in $vanguardEntries) {
-                        $null = Invoke-RegistryUninstall -AppEntry $vgEntry -Label "Riot Vanguard"
-                    }
-                } elseif (Test-Path -LiteralPath $vanguardInstaller) {
-                    Write-Log "  执行 Vanguard 卸载程序: $vanguardInstaller --uninstall" Gray
-                    $pVg = Start-Process -FilePath $vanguardInstaller -ArgumentList "--uninstall" -PassThru
-                    if ($pVg) { $pVg.WaitForExit() }
-                    Write-Log "  Riot Vanguard 卸载命令已执行完毕，建议稍后择机重启一次电脑以彻底释放驱动。" Green
+            if ($vanguardEntries.Count -gt 0) {
+                foreach ($vgEntry in $vanguardEntries) {
+                    $null = Invoke-RegistryUninstall -AppEntry $vgEntry -Label "Riot Vanguard"
                 }
-            } else {
-                Write-Log "  已跳过卸载 Riot Vanguard（无需重启电脑）。" Gray
+            } elseif (Test-Path -LiteralPath $vanguardInstaller) {
+                Write-Log "  执行 Vanguard 卸载程序: $vanguardInstaller --uninstall" Gray
+                $pVg = Start-Process -FilePath $vanguardInstaller -ArgumentList "--uninstall" -PassThru
+                if ($pVg) { $pVg.WaitForExit() }
             }
+            Write-Log "  提示：Riot Vanguard 包含内核级驱动，如需彻底释放驱动文件建议稍后择机重启一次电脑。" Yellow
         }
     }
 
-    # 步骤 7（可选）：逐目录深度安全检测 + 可恢复移除（严禁永久删除）
-    Write-Step "步骤 7（可选）：检查残留安装文件夹（深度防误删 + 逐个确认 + 可恢复）"
+    # 步骤 8（可选）：逐目录深度安全检测 + 可恢复移除
+    Write-Step "步骤 8（可选）：检查残留安装文件夹（请自行核对目录内容后再决定是否清理）"
 
     $defaultDirs = @(
         "C:\Riot Games\VALORANT",
-        "C:\Riot Games\Riot Client"
+        "C:\Riot Games\Riot Client",
+        "C:\Program Files\Riot Vanguard"
     )
     foreach ($d in $defaultDirs) {
         if (Test-Path -LiteralPath $d) { $candidateDirs += $d }
