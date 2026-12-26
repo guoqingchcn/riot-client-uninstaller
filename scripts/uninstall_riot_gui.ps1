@@ -678,17 +678,21 @@ function Backup-AndRemoveOrphanedEntry {
                             <Border Height="1" Background="#EDF1F7" Margin="0,14,0,12"/>
                         </StackPanel>
 
-                        <!-- 底部绿色安全保障角标 -->
-                        <Border DockPanel.Dock="Bottom" Background="#ECFDF3" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="12" Padding="11,10" Margin="0,10,0,0">
+                        <!-- 底部红色风险警告角标 -->
+                        <Border DockPanel.Dock="Bottom" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="12" Padding="11,10" Margin="0,10,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <Path Grid.Column="0" Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,8,0"
-                                      Stroke="#15803D" StrokeThickness="2" StrokeLineJoin="Round"
-                                      Data="M12,3 L19,6 L19,11 C19,15.97 15.95,20.18 12,21 C8.05,20.18 5,15.97 5,11 L5,6 Z"/>
-                                <TextBlock Grid.Column="1" Text="所有清理均支持「一键还原」，绝不永久误删其他软件。" TextWrapping="Wrap" FontSize="11.5" Foreground="#15803D" LineHeight="17"/>
+                                <Canvas Grid.Column="0" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,8,0">
+                                    <Path Stroke="#DC2626" StrokeThickness="1.7" StrokeLineJoin="Round"
+                                          Data="M8,1.5 L14.8,13.8 L1.2,13.8 Z"/>
+                                    <Path Stroke="#DC2626" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Data="M8,6 L8,9.8"/>
+                                    <Ellipse Canvas.Left="7.1" Canvas.Top="11.3" Width="1.8" Height="1.8" Fill="#DC2626"/>
+                                </Canvas>
+                                <TextBlock Grid.Column="1" Text="警告：清理文件前请自行核对目录内容，确认无其他软件或重要资料后再操作；不确定请直接跳过。" TextWrapping="Wrap" FontSize="11.5" FontWeight="Medium" Foreground="#B91C1C" LineHeight="17"/>
                             </Grid>
                         </Border>
 
@@ -830,8 +834,8 @@ function Backup-AndRemoveOrphanedEntry {
                             <DockPanel x:Name="Page5" Visibility="Collapsed" LastChildFill="True">
                                 <StackPanel DockPanel.Dock="Top">
                                     <TextBlock Text="第 5 步：安全检查与清理残留文件夹（此步可跳过）" FontSize="19" FontWeight="Bold" Foreground="#111827"/>
-                                    <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,10,0,12">
-                                        <TextBlock Text="安心保障：这一步可完全跳过！即使勾选清理也绝不永久删除——默认移入安全隔离区并生成「一键还原」工具，发现问题可随时原路复原。" TextWrapping="Wrap" FontSize="12.5" Foreground="#92400E" LineHeight="19"/>
+                                    <Border Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,10,0,12">
+                                        <TextBlock Text="操作警告：此步骤可跳过！勾选前请务必点「打开看一眼」自行核对文件夹内无其他软件或重要数据；默认使用隔离移动或回收站方式，请谨慎确认后再操作。" TextWrapping="Wrap" FontSize="12.5" FontWeight="Medium" Foreground="#B91C1C" LineHeight="19"/>
                                     </Border>
                                 </StackPanel>
 
